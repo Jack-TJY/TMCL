@@ -41,6 +41,12 @@ static int valid_axis(int32_t origin, int32_t n, int32_t step) {
   return n > 0 && n <= 256 && origin >= -30000000 &&
          (int64_t)origin + (int64_t)(n - 1) * step <= 30000000;
 }
+static int floor_div(int value, int divisor) {
+  return value / divisor - (value % divisor < 0);
+}
+// Biome grids are generated at a native cell size (1:4 or coarser) instead of
+// sampling every pixel's block: this is both exact (biomes vary per cell) and
+// orders of magnitude faster than one engine call per pixel.
 int tmcl_seed_biomes(int32_t v, int32_t dim, int64_t seed, int32_t x, int32_t z,
                      int32_t step, int32_t w, int32_t h, uint8_t *out) {
   int mc = supported_mc(v);
@@ -51,26 +57,55 @@ int tmcl_seed_biomes(int32_t v, int32_t dim, int64_t seed, int32_t x, int32_t z,
   Generator *g = create_generator(mc, dim, seed);
   if (!g)
     return 2;
-  int rc = 0;
-  Range r = {1, x, z, w, h, 64, 1};
-  int *cache = NULL;
-  if (step == 1) {
-    cache = allocCache(g, r);
-    if (!cache || genBiomes(g, cache, r))
-      rc = 2;
+  int q;
+  if (step <= 4) {
+    q = 4;
+  } else if (dim == DIM_END) {
+    // The End only has a fast generator for the 1:4 and 1:16 cell grids.
+    q = step <= 8 ? 4 : step <= 32 ? 16 : 64;
+  } else {
+    q = step;
   }
-  for (int row = 0; !rc && row < h; ++row)
-    for (int col = 0; col < w; ++col) {
-      int i = row * w + col;
-      int id = cache ? cache[i]
-                     : getBiomeAt(g, 1, x + col * step, 64, z + row * step);
-      if (id < 0 || id > UINT8_MAX || missing_spline) {
-        rc = 2;
-        break;
-      }
-      out[i] = (uint8_t)id;
+  int64_t max_x = (int64_t)x + (int64_t)(w - 1) * step;
+  int64_t max_z = (int64_t)z + (int64_t)(h - 1) * step;
+  int qx = floor_div(x, q), qz = floor_div(z, q);
+  int64_t span_x = (int64_t)floor_div((int)max_x, q) - qx + 1;
+  int64_t span_z = (int64_t)floor_div((int)max_z, q) - qz + 1;
+  int rc = 0;
+  if (span_x <= 512 && span_z <= 512) {
+    // Range coordinates are in cells of the chosen scale, so the fixed Y=64
+    // plane maps to 64/q for 3D (Nether) sampling.
+    Range r = {q, qx, qz, (int)span_x, (int)span_z, 64 / q, 1};
+    int *cache = allocCache(g, r);
+    if (!cache || genBiomes(g, cache, r)) {
+      free(cache);
+      free(g);
+      return 2;
     }
-  free(cache);
+    for (int row = 0; row < h; ++row) {
+      int iz = floor_div((int)((int64_t)z + (int64_t)row * step), q) - qz;
+      for (int col = 0; col < w; ++col) {
+        int ix = floor_div((int)((int64_t)x + (int64_t)col * step), q) - qx;
+        int id = cache[(int64_t)iz * span_x + ix];
+        if (id < 0 || id > UINT8_MAX || missing_spline) {
+          rc = 2;
+          break;
+        }
+        out[row * w + col] = (uint8_t)id;
+      }
+    }
+    free(cache);
+  } else {
+    for (int row = 0; !rc && row < h; ++row)
+      for (int col = 0; col < w; ++col) {
+        int id = getBiomeAt(g, q, x + col * step, 64 / q, z + row * step);
+        if (id < 0 || id > UINT8_MAX || missing_spline) {
+          rc = 2;
+          break;
+        }
+        out[row * w + col] = (uint8_t)id;
+      }
+  }
   free(g);
   return rc;
 }

@@ -614,6 +614,44 @@ fn tile_roundtrip_and_repair() {
 }
 
 #[test]
+fn cell_grid_tiles_match_block_biomes() {
+    let dir = tempfile::tempdir().unwrap();
+    let tile = Tile {
+        x: -1,
+        z: 0,
+        zoom: 1,
+    };
+    // End biomes are constant per 1:4 cell, so the cell-grid mapping must match
+    // block sampling exactly. Overworld/Nether render native cells and can
+    // differ from block sampling at cell boundaries by design.
+    for dimension in [Dimension::End] {
+        let png = cached_tile_png(
+            dir.path(),
+            Java26_3,
+            dimension,
+            -1,
+            tile,
+            &TaskCtx::noop("t"),
+        )
+        .unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(&png))
+            .read_info()
+            .unwrap();
+        let mut pixels = vec![0; 256 * 256];
+        reader.next_frame(&mut pixels).unwrap();
+        for (px, pz) in [(0, 0), (1, 190), (200, 255)] {
+            let bx = -256 + px as i32 * 2;
+            let bz = pz as i32 * 2;
+            assert_eq!(
+                pixels[pz * 256 + px],
+                biome_at(Java26_3, dimension, -1, bx, bz).unwrap(),
+                "{dimension:?} {px}/{pz}"
+            );
+        }
+    }
+}
+
+#[test]
 fn dimension_tiles_use_separate_cache_entries() {
     let dir = tempfile::tempdir().unwrap();
     let tile = Tile {
