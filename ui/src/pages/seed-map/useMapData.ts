@@ -53,6 +53,9 @@ export function availableLayers(
   return group ? group.kinds : [];
 }
 /** Keep decoded image URLs only for visible tiles. Revisits use the backend disk cache. */
+const MAX_CACHED_TILES = 512;
+
+/** Keep decoded image URLs for visible tiles and recently visited zoom levels. */
 export function useMapData(
   world: Ref<World>,
   tiles: ComputedRef<SeedTile[]>,
@@ -63,23 +66,50 @@ export function useMapData(
   const tileError = ref<AppError | null>(null),
     retry = ref(0),
     loadingTiles = ref(false);
+  const placeholders = ref<{ tile: SeedTile; url: string }[]>([]);
   const structure = useStructures(world, view, layers, retry);
   const tileSet = computed(() => tiles.value.map(tileKey).join(";"));
-  const clear = (keep = new Set<string>()) => {
-    for (const [key, url] of urls)
-      if (!keep.has(key)) {
-        urls.delete(key);
-        URL.revokeObjectURL(url);
-      }
+  let visibleKeys = new Set<string>();
+  let lastTiles: SeedTile[] = [];
+  const revoke = (key: string) => {
+    const url = urls.get(key);
+    if (url) {
+      urls.delete(key);
+      URL.revokeObjectURL(url);
+    }
+  };
+  const clearAll = () => {
+    for (const key of [...urls.keys()]) revoke(key);
+    placeholders.value = [];
+    lastTiles = [];
+  };
+  // Keep decoded tiles across zoom levels (bounded), so returning to a level is
+  // instant; only a world change drops the cache.
+  const trim = () => {
+    for (const key of [...urls.keys()]) {
+      if (urls.size <= MAX_CACHED_TILES) return;
+      if (!visibleKeys.has(key)) revoke(key);
+    }
   };
   watch(
     [world, tileSet, retry],
     ([w], [previous], cleanup) => {
       const list = tiles.value;
-      clear(w === previous ? new Set(list.map(tileKey)) : undefined);
+      if (w !== previous) clearAll();
+      visibleKeys = new Set(list.map(tileKey));
       const missing = list.filter((t) => !urls.has(tileKey(t)));
+      const listZoom = list[0]?.zoom;
+      const stale =
+        listZoom === undefined
+          ? []
+          : lastTiles.filter((t) => t.zoom !== listZoom && urls.has(tileKey(t)));
+      placeholders.value = missing.length
+        ? stale.map((tile) => ({ tile, url: urls.get(tileKey(tile))! }))
+        : [];
       tileError.value = null;
       loadingTiles.value = missing.length > 0;
+      const expected = new Set(list.map(tileKey));
+      lastTiles = list;
       const ctrl = new AbortController();
       const timer = setTimeout(() => {
         void (async () => {
@@ -97,6 +127,7 @@ export function useMapData(
                       new Blob([Uint8Array.from(msg.png)], { type: "image/png" }),
                     ),
                   );
+                trim();
               },
             );
           }
@@ -105,7 +136,10 @@ export function useMapData(
             if (!ctrl.signal.aborted) tileError.value = toAppError(e);
           })
           .finally(() => {
-            if (!ctrl.signal.aborted) loadingTiles.value = false;
+            if (ctrl.signal.aborted) return;
+            loadingTiles.value = false;
+            // Only drop the coarse placeholder once the new level is complete.
+            if ([...expected].every((key) => urls.has(key))) placeholders.value = [];
           });
       }, 90);
       cleanup(() => {
@@ -115,9 +149,10 @@ export function useMapData(
     },
     { immediate: true, flush: "sync" },
   );
-  onScopeDispose(() => clear());
+  onScopeDispose(clearAll);
   return {
     urls,
+    placeholders,
     markers: structure.pins,
     partial: structure.partial,
     error: computed(() => tileError.value ?? structure.error.value),

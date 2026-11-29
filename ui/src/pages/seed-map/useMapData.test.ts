@@ -1,4 +1,4 @@
-import { computed, effectScope, ref } from "vue";
+import { computed, effectScope, nextTick, ref } from "vue";
 import { expect, it, vi } from "vitest";
 import type { SeedMapArgs } from "../../bindings/SeedMapArgs";
 import type { SeedMapResult } from "../../bindings/SeedMapResult";
@@ -77,6 +77,56 @@ it("requests biome tiles for every dimension, not only the overworld", async () 
   }
 });
 
+it("keeps tiles per zoom level and shows the previous level while loading", async () => {
+  vi.useFakeTimers();
+  const scope = effectScope();
+  let n = 0;
+  const create = vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:zoom-" + ++n);
+  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  try {
+    run.mockReset();
+    run.mockImplementation(
+      async (a: SeedMapArgs, _signal: AbortSignal, apply: (m: SeedMapResult) => void) => {
+        if (a.query.type === "tiles")
+          for (const tile of a.query.tiles) apply({ type: "tile", tile, png: [0] });
+      },
+    );
+    const zoom = ref(0);
+    const tiles = computed(() =>
+      Array.from({ length: 4 }, (_, i) => ({ x: i, z: 0, zoom: zoom.value })),
+    );
+    const data = scope.run(() =>
+      useMapData(
+        ref({ version: "26.3", seed: "0" }),
+        tiles,
+        ref<SeedStructureKind[]>([]),
+        ref({ x: 0, z: 0, w: 800, h: 420, zoom: 0 }),
+      ),
+    )!;
+    await vi.runAllTimersAsync();
+    expect(data.urls.size).toBe(4);
+    const calls = run.mock.calls.length;
+    zoom.value = 1;
+    await nextTick();
+    // The coarse tiles stay visible until the new level has arrived.
+    expect(data.placeholders.value.map((p) => p.tile.zoom)).toEqual([0, 0, 0, 0]);
+    await vi.runAllTimersAsync();
+    expect(data.urls.size).toBe(8);
+    expect(create).toHaveBeenCalledTimes(8);
+    expect(data.placeholders.value).toHaveLength(0);
+    expect(run.mock.calls.length).toBe(calls + 1);
+    zoom.value = 0;
+    await vi.runAllTimersAsync();
+    // Returning to a visited level is served from the cache.
+    expect(run.mock.calls.length).toBe(calls + 1);
+    expect(revoke).not.toHaveBeenCalled();
+  } finally {
+    scope.stop();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
+});
+
 it("batches only missing tiles and releases obsolete image URLs on pan, seed change and unmount", async () => {
   vi.useFakeTimers();
   const scope = effectScope();
@@ -109,11 +159,14 @@ it("batches only missing tiles and releases obsolete image URLs on pan, seed cha
     x.value = 1;
     await vi.runAllTimersAsync();
     expect(create).toHaveBeenCalledTimes(18);
-    expect(revoke).toHaveBeenCalledTimes(1);
+    // Panning keeps already decoded tiles cached instead of revoking them.
+    expect(revoke).toHaveBeenCalledTimes(0);
+    expect(data.urls.size).toBe(18);
     world.value = { version: "26.3", seed: "1" };
     expect(data.urls.size).toBe(0);
     await vi.runAllTimersAsync();
     scope.stop();
+    // World change cleared the first cache; unmount clears the second.
     expect(revoke).toHaveBeenCalledTimes(35);
   } finally {
     scope.stop();
