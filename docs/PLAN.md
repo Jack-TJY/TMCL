@@ -7,6 +7,7 @@
 
 | 事项 | 结论 |
 | --- | --- |
+| 产品名称 | 中文「唐块启动器」，英文「The MineCraft Launcher」，默认应用名与缩写仍为 `TMCL`（2026-11-30 维护者决定；英文名含 Minecraft 字样，发布前由维护者评估命名风险） |
 | 许可证 | GPL-3.0（已在仓库 `LICENSE`） |
 | 技术栈 | Tauri 2 + Rust 核心 + Vue 3 / TypeScript 前端 |
 | 游戏范围 | 只支持 Minecraft Java 版，不做基岩版 |

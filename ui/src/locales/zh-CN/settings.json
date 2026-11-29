@@ -61,8 +61,8 @@
   "about": {
     "version": "版本 {version} · {os}/{arch}",
     "versionUnknown": "版本信息不可用",
-    "disclaimer": "TMCL 是非官方启动器，与 Mojang Studios、Microsoft 无关。",
-    "license": "TMCL 是开源软件，以 GPL-3.0 许可证发布。"
+    "disclaimer": "唐块启动器（TMCL）是非官方启动器，与 Mojang Studios、Microsoft 无关。",
+    "license": "唐块启动器（TMCL）是开源软件，以 GPL-3.0 许可证发布。"
   },
   "p2p": {
     "defaults": {

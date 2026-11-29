@@ -48,7 +48,7 @@ const selectedTexts = computed(() =>
     <section class="hero tmcl-card">
       <img :src="logo" alt="" class="logo" width="64" height="64" />
       <div>
-        <div class="product">TMCL</div>
+        <div class="product">{{ t("about.productName") }}</div>
         <div class="secondary">
           {{
             info

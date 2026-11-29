@@ -13,7 +13,7 @@
 ```md
 TMCL 的<第几个 / 什么>版本。<一两句概括本版内容>。这是测试版本，可能存在问题，欢迎在 [Issues](https://github.com/Jack-TJY/TMCL/issues) 反馈（附上“设置 → 存储 → 导出诊断信息”生成的 zip 更好）。
 
-> TMCL 是非官方启动器，与 Mojang Studios 和 Microsoft 没有关联。
+> 唐块启动器（TMCL）是非官方启动器，与 Mojang Studios 和 Microsoft 没有关联。
 
 ## 新增
 
@@ -52,7 +52,7 @@ TMCL 的<第几个 / 什么>版本。<一两句概括本版内容>。这是测�
 
 <中文开头一段的英文版>
 
-> TMCL is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.
+> The MineCraft Launcher (TMCL) is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.
 
 **New:** …
 

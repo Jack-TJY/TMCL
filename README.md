@@ -1,12 +1,12 @@
-# TMCL
+# 唐块启动器（The MineCraft Launcher，TMCL）
 
 **简体中文** | [English](#english)
 
-TMCL 是一个开源、跨平台的我的世界（Java 版）启动器。下载游戏、安装模组和整合包、换皮肤、管理多版本、和朋友联机，都在一个客户端里完成。
+唐块启动器（The MineCraft Launcher，缩写 TMCL）是一个开源、跨平台的我的世界（Java 版）启动器。下载游戏、安装模组和整合包、换皮肤、管理多版本、和朋友联机，都在一个客户端里完成。
 
 当前公开下载版本为 **v0.2.0-beta.3（公测版）**。发布页提供三个平台的安装包、SHA-256 校验值和已知问题。[下载 Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [公测记录](docs/testing/beta-matrix.md)
 
-> TMCL 是非官方启动器，与 Mojang Studios 和 Microsoft 无关。
+> 唐块启动器（TMCL）是非官方启动器，与 Mojang Studios 和 Microsoft 无关。
 
 ## Beta.3 可以做什么
 
@@ -85,11 +85,11 @@ TMCL 是一个开源、跨平台的我的世界（Java 版）启动器。下载�
 
 ## English
 
-TMCL is an open-source, cross-platform launcher for Minecraft: Java Edition. Downloading the game, installing mods and modpacks, changing skins, managing multiple instances and playing with friends all happen in one client.
+The MineCraft Launcher (TMCL) is an open-source, cross-platform launcher for Minecraft: Java Edition. This project is also known in Chinese as 唐块启动器. Downloading the game, installing mods and modpacks, changing skins, managing multiple instances and playing with friends all happen in one client.
 
 The current public release is **v0.2.0-beta.3**. The release page lists the platform downloads, SHA-256 checksums and known issues. [Download Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [Beta test results (Chinese)](docs/testing/beta-matrix.md)
 
-> TMCL is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.
+> The MineCraft Launcher (TMCL) is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.
 
 ### What you can do in Beta.3
 

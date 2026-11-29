@@ -61,8 +61,8 @@
   "about": {
     "version": "Version {version} · {os}/{arch}",
     "versionUnknown": "Version information unavailable",
-    "disclaimer": "TMCL is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.",
-    "license": "TMCL is open-source software released under the GPL-3.0 license."
+    "disclaimer": "The MineCraft Launcher (TMCL) is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.",
+    "license": "The MineCraft Launcher (TMCL) is open-source software released under GPL-3.0."
   },
   "p2p": {
     "defaults": {
