@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import type { TaskId } from "../../bindings/TaskId";
 import ModpackBrowser from "./ModpackBrowser.vue";
 
-defineProps<{ show: boolean; file?: string | null }>();
+defineProps<{ show: boolean; file?: string | null; localOnly?: boolean }>();
 const emit = defineEmits<{ close: []; started: [taskId: TaskId] }>();
 const { t } = useI18n();
 const browser = ref<InstanceType<typeof ModpackBrowser> | null>(null);
@@ -31,6 +31,7 @@ function started(taskId: TaskId) {
       v-if="show"
       ref="browser"
       compact
+      :local-only="localOnly"
       :file="file"
       @close="emit('close')"
       @started="started"

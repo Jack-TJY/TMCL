@@ -48,15 +48,20 @@ import { defaultVersion, formatCount, formatSize } from "./resources";
 type Platform = "modrinth" | "curseforge";
 type Mode = Platform | "file";
 
-// `file`：打开时直接检查这个本地整合包（实例页拖入文件时使用）。
-const props = defineProps<{ compact?: boolean; file?: string | null }>();
+// `file`：打开时直接检查拖入或选中的本地整合包。
+const props = defineProps<{
+  compact?: boolean;
+  onlineOnly?: boolean;
+  localOnly?: boolean;
+  file?: string | null;
+}>();
 const emit = defineEmits<{ close: []; started: [taskId: TaskId] }>();
 
 const { t, locale } = useI18n();
 const message = useMessage();
 const tasks = useTasksStore();
 
-const mode = ref<Mode>(props.file ? "file" : "modrinth");
+const mode = ref<Mode>(props.localOnly || (props.file && !props.onlineOnly) ? "file" : "modrinth");
 const name = ref("");
 const busy = ref(false);
 defineExpose({ busy });
@@ -141,7 +146,7 @@ watch(
 watch(
   () => props.file,
   (path) => {
-    if (path) {
+    if (path && !props.onlineOnly) {
       mode.value = "file";
       void inspectFile(path);
     }
@@ -188,7 +193,8 @@ function renderVersionLabel(option: { label: string; version: ResourceVersion })
 
 async function chooseFile() {
   const filters = [{ name: "Modrinth", extensions: ["mrpack"] }];
-  if (curseforge.value) filters.push({ name: "CurseForge", extensions: ["zip"] });
+  if (props.localOnly || curseforge.value)
+    filters.push({ name: "CurseForge", extensions: ["zip"] });
   const path = await pickFile(filters).catch(() => null);
   if (path) await inspectFile(path);
 }
@@ -278,10 +284,10 @@ async function confirm() {
 
 <template>
   <div class="modpack-browser" :class="{ compact }">
-    <NTabs v-model:value="mode" type="segment" size="small" class="modes">
+    <NTabs v-if="!localOnly" v-model:value="mode" type="segment" size="small" class="modes">
       <NTab name="modrinth" :disabled="busy">Modrinth</NTab>
       <NTab v-if="curseforge" name="curseforge" :disabled="busy">CurseForge</NTab>
-      <NTab name="file" :disabled="busy">{{ t("resources.modpack.file") }}</NTab>
+      <NTab v-if="!onlineOnly" name="file" :disabled="busy">{{ t("resources.modpack.file") }}</NTab>
     </NTabs>
 
     <template v-if="mode !== 'file'">
