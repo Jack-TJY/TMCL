@@ -26,7 +26,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { instanceDelete, instanceList, instanceOpenDir, instanceRefresh } from "../../api/instance";
 import { toAppError } from "../../api/invoke";
-import { resourcesPackDetect } from "../../api/resources";
+import { RESOURCES_MODPACK_INSTALL_KIND, resourcesPackDetect } from "../../api/resources";
 import type { AppError } from "../../bindings/AppError";
 import type { InstanceSummary } from "../../bindings/InstanceSummary";
 import type { TaskId } from "../../bindings/TaskId";
@@ -94,15 +94,18 @@ games.setCrashHandler((session) => {
   });
 });
 
+let loadSeq = 0;
 async function load(reconcile = false) {
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = null;
   try {
-    instances.value = (await (reconcile ? instanceRefresh() : instanceList())).instances;
+    const result = await (reconcile ? instanceRefresh() : instanceList());
+    if (seq === loadSeq) instances.value = result.instances;
   } catch (err) {
-    error.value = toAppError(err);
+    if (seq === loadSeq) error.value = toAppError(err);
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
@@ -191,6 +194,19 @@ function reloadAfter(taskId: TaskId) {
     if (settle(value)) stop();
   });
 }
+
+// Installations can also finish after navigating here from the modpack browser.
+watch(
+  () =>
+    tasks.entries
+      .filter(
+        (entry) => entry.kind === RESOURCES_MODPACK_INSTALL_KIND && entry.status === "succeeded",
+      )
+      .map((entry) => entry.task_id),
+  (current, previous) => {
+    if (current.some((id) => !previous.includes(id))) void load();
+  },
+);
 
 function confirmDelete(instance: InstanceSummary) {
   dialog.warning({
@@ -342,7 +358,6 @@ function onAction(instance: InstanceSummary, action: CardAction) {
       :show="installingModpack"
       :file="droppedModpack"
       @close="installingModpack = false"
-      @started="reloadAfter"
     />
 
     <div v-if="dragging" class="drop-overlay">

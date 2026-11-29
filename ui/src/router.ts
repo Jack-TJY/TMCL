@@ -59,6 +59,12 @@ const routes: RouteRecordRaw[] = [
     meta: { titleKey: "resources.title" },
   },
   {
+    path: "/modpacks",
+    name: "modpacks",
+    component: () => import("./pages/modpacks/ModpacksPage.vue"),
+    meta: { titleKey: "shell.nav.modpacks" },
+  },
+  {
     path: "/multiplayer",
     name: "multiplayer",
     component: MultiplayerPage,
