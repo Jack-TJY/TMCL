@@ -9,6 +9,7 @@ import type { SeedVersionInfo } from "../../bindings/SeedVersionInfo";
 import StructureIcon from "./StructureIcon.vue";
 import type { Pin } from "./useStructures";
 import type { SeedDimension } from "../../bindings/SeedDimension";
+import type { SeedTile } from "../../bindings/SeedTile";
 import type { SeedStructureKind } from "../../bindings/SeedStructureKind";
 const { t } = useI18n();
 const capabilities = ref<SeedVersionInfo[]>([]);
@@ -84,8 +85,22 @@ function onDimensionChange(event: Event) {
   switchDimension((event.target as HTMLSelectElement).value as SeedDimension);
 }
 const visible = computed(() => tilesInView(v.value));
-const { urls, markers, partial, busy, error, retry } = useMapData(world, visible, layers, v);
+const { urls, placeholders, markers, partial, busy, error, retry } = useMapData(
+  world,
+  visible,
+  layers,
+  v,
+);
 const step = computed(() => 2 ** v.value.zoom);
+function tileStyle(tile: SeedTile) {
+  const factor = 2 ** tile.zoom;
+  const size = (SIZE * factor) / step.value;
+  return {
+    ...pos(tile.x * SIZE * factor, tile.z * SIZE * factor),
+    width: `${size}px`,
+    height: `${size}px`,
+  };
+}
 const pos = (x: number, z: number) => ({
   left: (x - v.value.x) / step.value + v.value.w / 2 + "px",
   top: (z - v.value.z) / step.value + v.value.h / 2 + "px",
@@ -269,6 +284,14 @@ onBeforeUnmount(() => observer?.disconnect());
         @wheel.prevent="wheel"
         @keydown="key"
       >
+        <template v-for="p in placeholders" :key="'ph/' + tileKey(p.tile)">
+          ><img
+            :src="p.url"
+            alt=""
+            draggable="false"
+            class="tile placeholder"
+            :style="tileStyle(p.tile)"
+        /></template>
         <template v-for="tile in visible" :key="tileKey(tile)"
           ><img
             v-if="urls.has(tileKey(tile))"
@@ -447,6 +470,10 @@ button:disabled {
 .tile,
 .pin {
   position: absolute;
+}
+/* Scaled previous zoom level shown until the new one finishes loading. */
+.tile.placeholder {
+  opacity: 0.55;
 }
 .tile {
   width: 256px;
