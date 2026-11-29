@@ -41,8 +41,8 @@
     "license": "GPL-3.0-only",
     "licenseFile": "../LICENSE",
     "category": "Game",
-    "shortDescription": "Open-source Minecraft: Java Edition launcher",
-    "longDescription": "TMCL is an open-source, cross-platform launcher for Minecraft: Java Edition. It is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.",
+    "shortDescription": "The MineCraft Launcher (TMCL): open-source Minecraft: Java Edition launcher",
+    "longDescription": "The MineCraft Launcher (唐块启动器, TMCL) is an open-source, cross-platform launcher for Minecraft: Java Edition. It is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
