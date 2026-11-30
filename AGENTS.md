@@ -255,7 +255,7 @@ Agent: claude-a
 ## 15. 合规
 
 - 界面、README、安装包信息中注明“非官方启动器，与 Mojang Studios、Microsoft 无关”。
-- **产品命名（2026-11-30 维护者决定）**：中文正式名「唐块启动器」，英文正式名「The MineCraft Launcher」，默认应用名与缩写仍为 `TMCL`（窗口标题、`productName`、二进制名保持 TMCL）。首次提及使用“唐块启动器（The MineCraft Launcher，TMCL）”，之后可用 TMCL；英文名包含 Minecraft 字样，与本节原先“不以 Minecraft 作产品名”的规则冲突，按维护者最新决定执行，对外发布前由维护者自行评估商标与命名风险。
+- **产品命名（2026-11-30 维护者决定）**：中文正式名「糖块启动器」，英文正式名「The MineCraft Launcher」，默认应用名与缩写仍为 `TMCL`（窗口标题、`productName`、二进制名保持 TMCL）。首次提及使用“糖块启动器（The MineCraft Launcher，TMCL）”，之后可用 TMCL；英文名包含 Minecraft 字样，与本节原先“不以 Minecraft 作产品名”的规则冲突，按维护者最新决定执行，对外发布前由维护者自行评估商标与命名风险。
 - 不使用 Mojang 的 Logo、图标、贴图或其他官方素材。
 - 只从官方或其授权镜像下载游戏文件，不修改游戏本体文件。
 - 离线账号在界面中明确标注“仅限本地测试”，默认引导正版登录。
