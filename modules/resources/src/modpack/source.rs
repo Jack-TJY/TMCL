@@ -11,7 +11,7 @@ use ts_rs::TS;
 pub use crate::browse::ResourcePlatform;
 use crate::browse::{
     BrowseQuery, ResourceChannel, ResourceHit, ResourcePage, ResourceSort, ResourceVersion,
-    is_not_found,
+    is_not_found, usable_image_url,
 };
 use crate::curseforge::{self, ClassId, CurseForgeClient, FileFilter, ReleaseType, SortField};
 use crate::modrinth::{ModrinthClient, ProjectType, SearchQuery, VersionFilter};
@@ -183,11 +183,27 @@ pub async fn versions_curseforge(
 }
 
 /// CurseForge 项目 → 搜索结果；ID 写成十进制字符串。
+///
+/// 缩略图为空或非 `http(s)` 时直接使用有效的原图作为 `icon_url`；两者均有效且不同时，
+/// 原图写入 `icon_fallback_url` 供前端在缩略图加载失败时回退。
 pub fn hit_from_mod(project: curseforge::Mod) -> ResourceHit {
-    let icon_url = project
+    let thumb = project
         .logo
         .as_ref()
-        .and_then(|l| l.thumbnail_url.clone().or_else(|| l.url.clone()));
+        .and_then(|l| l.thumbnail_url.as_deref())
+        .and_then(usable_image_url);
+    let original = project
+        .logo
+        .as_ref()
+        .and_then(|l| l.url.as_deref())
+        .and_then(usable_image_url);
+    let (icon_url, icon_fallback_url) = match thumb {
+        Some(t) => {
+            let fallback = original.filter(|u| u != &t);
+            (Some(t), fallback)
+        }
+        None => (original, None),
+    };
     ResourceHit {
         platform: ResourcePlatform::Curseforge,
         project_id: project.id.to_string(),
@@ -197,6 +213,7 @@ pub fn hit_from_mod(project: curseforge::Mod) -> ResourceHit {
             .map(|a| a.name.clone())
             .unwrap_or_default(),
         icon_url,
+        icon_fallback_url,
         downloads: project.download_count.max(0.0) as u64,
         follows: 0,
         categories: project.categories.iter().map(|c| c.slug.clone()).collect(),

@@ -287,6 +287,7 @@ mod tests {
             description: String::new(),
             author: String::new(),
             icon_url: None,
+            icon_fallback_url: None,
             downloads,
             follows: 0,
             categories: Vec::new(),
