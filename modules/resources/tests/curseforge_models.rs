@@ -129,3 +129,86 @@ fn fingerprint_of_whitespace_only_file_is_stable() {
         fingerprint::of_bytes(b"")
     );
 }
+
+#[test]
+fn hit_from_mod_distinguishes_missing_empty_thumbnail_and_original_fallback() {
+    use tmcl_resources::curseforge::Asset;
+    use tmcl_resources::modpack::source::hit_from_mod;
+
+    let base: Mod = data(MOD);
+
+    // 1. 未提供封面（logo 为 None）
+    let mut no_logo = base.clone();
+    no_logo.logo = None;
+    let hit = hit_from_mod(no_logo);
+    assert_eq!(hit.icon_url, None);
+    assert_eq!(hit.icon_fallback_url, None);
+
+    // 2. 缩略图为空串或空白，原图有效：直接使用原图作为主图标，不留重复回退
+    for empty in [None, Some(String::new()), Some("   ".to_owned())] {
+        let mut empty_thumb = base.clone();
+        empty_thumb.logo = Some(Asset {
+            thumbnail_url: empty,
+            url: Some("https://media.forgecdn.net/avatars/10/20/original.png".to_owned()),
+        });
+        let hit = hit_from_mod(empty_thumb);
+        assert_eq!(
+            hit.icon_url.as_deref(),
+            Some("https://media.forgecdn.net/avatars/10/20/original.png")
+        );
+        assert_eq!(hit.icon_fallback_url, None);
+    }
+
+    // 3. 缩略图与原图均有效且不同：主图标用缩略图，原图放入 icon_fallback_url 供加载失败回退
+    let mut both = base.clone();
+    both.logo = Some(Asset {
+        thumbnail_url: Some(
+            " https://media.forgecdn.net/avatars/thumbnails/10/20/256/256/thumb.png ".to_owned(),
+        ),
+        url: Some("https://media.forgecdn.net/avatars/10/20/original.png".to_owned()),
+    });
+    let hit = hit_from_mod(both);
+    assert_eq!(
+        hit.icon_url.as_deref(),
+        Some("https://media.forgecdn.net/avatars/thumbnails/10/20/256/256/thumb.png")
+    );
+    assert_eq!(
+        hit.icon_fallback_url.as_deref(),
+        Some("https://media.forgecdn.net/avatars/10/20/original.png")
+    );
+
+    // 4. 缩略图与原图相同：去重，不重复请求同一地址
+    let mut same = base.clone();
+    same.logo = Some(Asset {
+        thumbnail_url: Some("https://media.forgecdn.net/avatars/10/20/same.png".to_owned()),
+        url: Some("https://media.forgecdn.net/avatars/10/20/same.png".to_owned()),
+    });
+    let hit = hit_from_mod(same);
+    assert_eq!(
+        hit.icon_url.as_deref(),
+        Some("https://media.forgecdn.net/avatars/10/20/same.png")
+    );
+    assert_eq!(hit.icon_fallback_url, None);
+
+    // 5. 缩略图与原图均缺失或非 http(s)：均视为不可用，交给前端显示占位
+    for bad_logo in [
+        Asset {
+            thumbnail_url: Some(String::new()),
+            url: Some(String::new()),
+        },
+        Asset {
+            thumbnail_url: Some("javascript:alert(1)".to_owned()),
+            url: Some("file:///C:/a.png".to_owned()),
+        },
+        Asset {
+            thumbnail_url: None,
+            url: None,
+        },
+    ] {
+        let mut invalid = base.clone();
+        invalid.logo = Some(bad_logo);
+        let hit = hit_from_mod(invalid);
+        assert_eq!(hit.icon_url, None);
+        assert_eq!(hit.icon_fallback_url, None);
+    }
+}

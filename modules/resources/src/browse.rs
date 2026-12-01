@@ -160,6 +160,10 @@ pub struct ResourceHit {
     pub author: String,
     /// 图标地址。
     pub icon_url: Option<String>,
+    /// 主图标加载失败时的原图回退地址（如 CurseForge 的 `logo.url`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon_fallback_url: Option<String>,
     /// 下载量。
     #[ts(type = "number")]
     pub downloads: u64,
@@ -177,6 +181,14 @@ pub struct ResourceHit {
     pub also_on: Vec<ResourceRef>,
 }
 
+/// 规整可用的 `http(s)` 图片地址；空白、非 `http(s)` 或格式无效时返回 `None`。
+pub(crate) fn usable_image_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let parsed = reqwest::Url::parse(trimmed).ok()?;
+    (matches!(parsed.scheme(), "https" | "http") && parsed.host_str().is_some())
+        .then(|| trimmed.to_owned())
+}
+
 impl From<SearchHit> for ResourceHit {
     fn from(hit: SearchHit) -> Self {
         Self {
@@ -186,7 +198,8 @@ impl From<SearchHit> for ResourceHit {
             title: hit.title,
             description: hit.description,
             author: hit.author,
-            icon_url: hit.icon_url,
+            icon_url: hit.icon_url.as_deref().and_then(usable_image_url),
+            icon_fallback_url: None,
             downloads: hit.downloads,
             follows: hit.follows,
             categories: hit.categories,

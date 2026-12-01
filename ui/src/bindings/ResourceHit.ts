@@ -35,6 +35,10 @@ author: string,
  */
 icon_url: string | null, 
 /**
+ * 主图标加载失败时的原图回退地址（如 CurseForge 的 `logo.url`）。
+ */
+icon_fallback_url?: string, 
+/**
  * 下载量。
  */
 downloads: number, 

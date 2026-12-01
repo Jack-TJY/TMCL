@@ -1,27 +1,31 @@
 <script setup lang="ts">
-// 项目图标：Modrinth 给出的图标地址，没有或加载失败时显示拼图占位。
+// 项目图标：主图标为空或加载失败时依次回退到原图地址，均不可用时显示拼图占位。
 import { PuzzlePiece20Regular } from "@vicons/fluent";
 import { NIcon } from "naive-ui";
-import { ref, watch } from "vue";
+import { useResourceIcon } from "./resourceIcon";
 
-const props = defineProps<{ url: string | null; size: number }>();
+const props = defineProps<{
+  url: string | null;
+  fallbackUrl?: string | null;
+  size: number;
+}>();
 
-const failed = ref(false);
-watch(
+const { currentUrl, onError } = useResourceIcon(
   () => props.url,
-  () => (failed.value = false),
+  () => props.fallbackUrl,
 );
 </script>
 
 <template>
   <div class="icon" :style="{ width: `${size}px`, height: `${size}px` }">
     <img
-      v-if="url && !failed"
-      :src="url"
+      v-if="currentUrl"
+      :key="currentUrl"
+      :src="currentUrl"
       alt=""
       loading="lazy"
       referrerpolicy="no-referrer"
-      @error="failed = true"
+      @error="onError"
     />
     <NIcon v-else :size="size * 0.55"><PuzzlePiece20Regular /></NIcon>
   </div>

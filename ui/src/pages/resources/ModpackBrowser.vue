@@ -313,7 +313,7 @@ async function confirm() {
               class="hit"
               @click="select(hit)"
             >
-              <ResourceIcon :url="hit.icon_url" :size="40" />
+              <ResourceIcon :url="hit.icon_url" :fallback-url="hit.icon_fallback_url" :size="40" />
               <span class="hit-body">
                 <span class="hit-title">{{ hit.title }}</span>
                 <span class="hit-desc">{{ hit.description }}</span>
@@ -330,7 +330,11 @@ async function confirm() {
       </template>
       <template v-else>
         <div class="chosen">
-          <ResourceIcon :url="selected.icon_url" :size="40" />
+          <ResourceIcon
+            :url="selected.icon_url"
+            :fallback-url="selected.icon_fallback_url"
+            :size="40"
+          />
           <div class="hit-body">
             <span class="hit-title">{{ selected.title }}</span>
             <span class="hit-desc">{{ selected.description }}</span>

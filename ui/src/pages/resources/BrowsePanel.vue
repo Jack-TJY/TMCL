@@ -187,7 +187,7 @@ const sortOptions = computed(() =>
         </slot>
       </template>
       <div v-for="hit in hits" :key="`${hit.platform}:${hit.project_id}`" class="hit">
-        <ResourceIcon :url="hit.icon_url" :size="44" />
+        <ResourceIcon :url="hit.icon_url" :fallback-url="hit.icon_fallback_url" :size="44" />
         <div class="hit-body">
           <div class="hit-head">
             <span class="hit-title">{{ hit.title }}</span>
