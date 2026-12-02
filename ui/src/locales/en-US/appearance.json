@@ -55,5 +55,15 @@
     "label": "Reset",
     "description": "Restore the default background and transparency",
     "action": "Reset"
+  },
+  "preset": {
+    "label": "Appearance preset",
+    "description": "Import or export a .tmcltheme file with theme, accent color, background, transparency and home layout",
+    "filter": "TMCL appearance preset",
+    "import": "Import…",
+    "export": "Export…",
+    "exported": "Appearance preset exported",
+    "imported": "Appearance preset imported",
+    "importedWithLayout": "Appearance preset and home layout imported"
   }
 }

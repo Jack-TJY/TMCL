@@ -1,6 +1,7 @@
 {
   "APPEARANCE_IMAGE_MISSING": "Background image {image} not found, using the default background",
   "APPEARANCE_IMAGE_UNSUPPORTED": "Only PNG, JPG and WebP images up to {max_mb} MB are supported",
+  "APPEARANCE_THEME_INVALID": "Not a valid or supported TMCL appearance theme",
   "AUTH_ACCOUNT_NOT_FOUND": "Account not found, please refresh the account list",
   "AUTH_AUTHLIB_SERVER_INVALID": "{url} is not a skin site that supports external sign-in",
   "AUTH_MC_APP_NOT_APPROVED": "Minecraft services have not approved this launcher yet. Use an offline account or try again later",

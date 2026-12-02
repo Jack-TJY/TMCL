@@ -1,6 +1,7 @@
 {
   "APPEARANCE_IMAGE_MISSING": "背景图片 {image} 不存在，已改用默认背景",
   "APPEARANCE_IMAGE_UNSUPPORTED": "只支持不超过 {max_mb} MB 的 PNG、JPG、WebP 图片",
+  "APPEARANCE_THEME_INVALID": "外观方案文件已损坏或格式不受支持",
   "AUTH_ACCOUNT_NOT_FOUND": "找不到该账号，请刷新账号列表",
   "AUTH_AUTHLIB_SERVER_INVALID": "{url} 不是支持外置登录的皮肤站",
   "AUTH_MC_APP_NOT_APPROVED": "Minecraft 服务暂未允许本启动器登录，请先使用离线账号或稍后再试",

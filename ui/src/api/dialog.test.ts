@@ -6,10 +6,11 @@ const path = vi.hoisted(() => ({
   homeDir: vi.fn(),
   join: vi.fn(async (...parts: string[]) => parts.join("/")),
 }));
+const dialog = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock("@tauri-apps/api/path", () => path);
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => dialog);
 
-import { inUserDir } from "./dialog";
+import { inUserDir, pickThemeFile, pickThemeSavePath, THEME_EXTENSION } from "./dialog";
 
 describe("inUserDir", () => {
   beforeEach(() => {
@@ -38,5 +39,32 @@ describe("inUserDir", () => {
       dir.mockRejectedValue(new Error("unknown path"));
     }
     await expect(inUserDir("a.zip")).resolves.toBe("a.zip");
+  });
+});
+
+describe("theme file dialogs", () => {
+  beforeEach(() => {
+    dialog.open.mockReset();
+    dialog.save.mockReset();
+    path.downloadDir.mockResolvedValue("C:/Users/me/Downloads");
+  });
+
+  it("opens and saves .tmcltheme files with filter", async () => {
+    dialog.open.mockResolvedValueOnce("C:/themes/cool.tmcltheme");
+    await expect(pickThemeFile("Theme")).resolves.toBe("C:/themes/cool.tmcltheme");
+    expect(dialog.open).toHaveBeenCalledWith({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Theme", extensions: [THEME_EXTENSION] }],
+    });
+
+    dialog.save.mockResolvedValueOnce("C:/Users/me/Downloads/out.tmcltheme");
+    await expect(pickThemeSavePath("Theme", "out.tmcltheme")).resolves.toBe(
+      "C:/Users/me/Downloads/out.tmcltheme",
+    );
+    expect(dialog.save).toHaveBeenCalledWith({
+      filters: [{ name: "Theme", extensions: [THEME_EXTENSION] }],
+      defaultPath: "C:/Users/me/Downloads/out.tmcltheme",
+    });
   });
 });

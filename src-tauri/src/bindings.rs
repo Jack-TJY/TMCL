@@ -16,7 +16,10 @@ use tmcl_sync::AutoSync;
 use ts_rs::{Config, ExportError, TS};
 
 use crate::commands::app::{AppDemoTaskArgs, AppInfo, ReleaseList};
-use crate::commands::appearance::{AppearanceImageArgs, AppearanceImportArgs, AppearanceImported};
+use crate::commands::appearance::{
+    AppearanceExportThemeArgs, AppearanceImageArgs, AppearanceImportArgs,
+    AppearanceImportThemeArgs, AppearanceImported, AppearanceThemeImported,
+};
 use crate::commands::auth::{
     AuthAddAuthlibArgs, AuthAddOfflineArgs, AuthAuthlibServerArgs, AuthIdArgs, AuthMsOpenArgs,
 };
@@ -91,9 +94,12 @@ fn export_all(dir: &Path) -> Result<(), ExportError> {
     AppInfo::export_all(&cfg)?;
     ReleaseList::export_all(&cfg)?;
     // appearance
+    AppearanceExportThemeArgs::export_all(&cfg)?;
     AppearanceImageArgs::export_all(&cfg)?;
     AppearanceImportArgs::export_all(&cfg)?;
+    AppearanceImportThemeArgs::export_all(&cfg)?;
     AppearanceImported::export_all(&cfg)?;
+    AppearanceThemeImported::export_all(&cfg)?;
     // auth（Account、AuthlibServer 随 AccountList 一并导出）
     AccountList::export_all(&cfg)?;
     AuthAddAuthlibArgs::export_all(&cfg)?;

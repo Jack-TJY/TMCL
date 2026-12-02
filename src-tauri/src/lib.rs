@@ -23,7 +23,9 @@ fn handlers<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static 
         commands::app::app_info,
         commands::app::app_releases,
         // appearance
+        commands::appearance::appearance_export_theme,
         commands::appearance::appearance_import_background,
+        commands::appearance::appearance_import_theme,
         commands::appearance::appearance_read_background,
         // auth
         commands::auth::auth_add_authlib,
@@ -747,6 +749,42 @@ mod tests {
         let body = json!({ "args": { "image": "bg-0.png" } });
         let err = invoke(&webview, "appearance_read_background", body).unwrap_err();
         assert_eq!(err["code"], "APPEARANCE_IMAGE_MISSING");
+
+        let theme_pack = dir.path().join("sample.tmcltheme");
+        let relative_err = invoke(
+            &webview,
+            "appearance_export_theme",
+            json!({ "args": { "dest": "rel.tmcltheme" } }),
+        )
+        .unwrap_err();
+        assert_eq!(relative_err["code"], "COMMON_INTERNAL");
+
+        invoke(
+            &webview,
+            "appearance_export_theme",
+            json!({ "args": { "dest": theme_pack.display().to_string() } }),
+        )
+        .unwrap();
+        assert!(theme_pack.is_file());
+
+        let imported_theme = invoke(
+            &webview,
+            "appearance_import_theme",
+            json!({ "args": { "path": theme_pack.display().to_string() } }),
+        )
+        .unwrap();
+        assert_eq!(imported_theme["layout_updated"], false);
+        assert_eq!(imported_theme["settings"]["theme"], "system");
+
+        let bad_pack = dir.path().join("invalid.tmcltheme");
+        std::fs::write(&bad_pack, b"broken").unwrap();
+        let bad_err = invoke(
+            &webview,
+            "appearance_import_theme",
+            json!({ "args": { "path": bad_pack.display().to_string() } }),
+        )
+        .unwrap_err();
+        assert_eq!(bad_err["code"], "APPEARANCE_THEME_INVALID");
     }
 
     #[test]

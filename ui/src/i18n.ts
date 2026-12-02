@@ -1,55 +1,37 @@
-// 界面国际化（PLAN.md M0-07）：文案按模块拆分为 locales/<语言>/<模块>.json，
-// 文件名即 key 的第一段，例如 common.json 中的 `language.label` 用 `common.language.label` 引用。
-import { createI18n, type Composer, type LocaleMessageValue } from "vue-i18n";
+// 界面国际化（PLAN.md M0-07、M3-05）：语言注册表见 `./locales/index.ts`，
+// 文案按模块拆分为 `locales/<语言>/<模块>.json`，文件名即 key 的第一段。
+import { createI18n, type Composer } from "vue-i18n";
 import { settingsGetLanguage, settingsSetLanguage } from "./api/settings";
 import type { AppError } from "./bindings/AppError";
+import {
+  FALLBACK_LOCALE,
+  isLocale,
+  loadLocaleMessages,
+  LOCALE_NAMES,
+  SUPPORTED_LOCALES,
+  type Locale,
+  type LocaleMessages,
+} from "./locales";
 
-/** 支持的界面语言；新增语言时同时新增 `locales/<语言>/` 目录。 */
-export const SUPPORTED_LOCALES = ["zh-CN", "en-US"] as const;
-export type Locale = (typeof SUPPORTED_LOCALES)[number];
-
-/** 语言选择器中显示的名称，始终用该语言自身书写，因此不进入翻译文件。 */
-export const LOCALE_NAMES: Record<Locale, string> = {
-  "zh-CN": "简体中文",
-  "en-US": "English",
+export {
+  FALLBACK_LOCALE,
+  isLocale,
+  loadLocaleMessages,
+  LOCALE_NAMES,
+  SUPPORTED_LOCALES,
+  type Locale,
+  type LocaleMessages,
 };
-
-/** 系统语言不受支持时使用的语言。 */
-export const FALLBACK_LOCALE: Locale = "en-US";
-
-type Messages = Record<string, LocaleMessageValue>;
-
-/** 把 `./locales/<语言>/<模块>.json` 组装成 `{ <语言>: { <模块>: {...} } }`。 */
-function loadMessages(): Record<Locale, Messages> {
-  const files = import.meta.glob<LocaleMessageValue>("./locales/*/*.json", {
-    eager: true,
-    import: "default",
-  });
-  const messages = Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l, {}])) as Record<
-    Locale,
-    Messages
-  >;
-  for (const [path, content] of Object.entries(files)) {
-    const [, locale, module] = path.match(/\.\/locales\/([^/]+)\/([^/]+)\.json$/) ?? [];
-    if (isLocale(locale)) messages[locale][module] = content;
-  }
-  return messages;
-}
 
 export const i18n = createI18n({
   legacy: false,
   locale: FALLBACK_LOCALE,
   fallbackLocale: FALLBACK_LOCALE,
-  messages: loadMessages(),
+  messages: loadLocaleMessages(),
 });
 
 /** Composition 模式的全局实例；文案从 JSON 动态加载，因此不做 key 的静态类型推导。 */
 const composer = i18n.global as unknown as Composer;
-
-/** 判断是否为支持的语言标签。 */
-export function isLocale(value: unknown): value is Locale {
-  return SUPPORTED_LOCALES.includes(value as Locale);
-}
 
 /** 按偏好顺序（如 `navigator.languages`）选出支持的语言：先精确匹配，再按主语言匹配。 */
 export function resolveLocale(preferred: readonly string[]): Locale {

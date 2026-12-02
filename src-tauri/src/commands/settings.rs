@@ -38,7 +38,7 @@ pub struct LauncherSettings {
 }
 
 impl LauncherSettings {
-    fn from_config(config: &Config) -> Self {
+    pub(crate) fn from_config(config: &Config) -> Self {
         Self {
             theme: config.theme,
             appearance: config.appearance.clone(),
@@ -127,13 +127,17 @@ fn set_settings(
     Ok((LauncherSettings::from_config(&config), download_changed))
 }
 
-fn validate_settings(settings: &LauncherSettings) -> AppResult<()> {
-    validate_p2p(&settings.p2p)?;
-    let accent_ok = settings.appearance.accent.as_deref().is_none_or(|accent| {
+pub(crate) fn accent_valid(accent: Option<&str>) -> bool {
+    accent.is_none_or(|accent| {
         accent.len() == 7
             && accent.starts_with('#')
             && accent[1..].chars().all(|c| c.is_ascii_hexdigit())
-    });
+    })
+}
+
+fn validate_settings(settings: &LauncherSettings) -> AppResult<()> {
+    validate_p2p(&settings.p2p)?;
+    let accent_ok = accent_valid(settings.appearance.accent.as_deref());
     let concurrency_ok = (1..=MAX_CONCURRENCY).contains(&settings.download.max_concurrency);
     let memory = settings.memory;
     let memory_ok = MEMORY_RANGE_MB.contains(&memory.max_mb)
