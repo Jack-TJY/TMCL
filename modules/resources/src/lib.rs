@@ -29,10 +29,15 @@ pub use browse::{
     BrowseQuery, InstanceTarget, ResourceChannel, ResourceHit, ResourceKind, ResourcePage,
     ResourcePlatform, ResourceRef, ResourceSort, ResourceTarget, ResourceVersion,
 };
+pub use curseforge::SortOrder;
 pub use deps::{Conflict, InstalledVersion, Resolution, Resolved, UnavailableDependency};
 pub use install::{InstallPlan, InstallRequest, PlannedFile, ResourceInstaller};
 pub use modpack::{
-    ModpackExport, ModpackFormat, ModpackInfo, ModpackInstaller, ModpackSource, PackKind,
+    CurseforgeModpackFilter, ModpackArchiveFilter, ModpackCategoryOption, ModpackExport,
+    ModpackFilterOptions, ModpackFormat, ModpackGameVersionOption, ModpackInfo, ModpackInstaller,
+    ModpackLicenseOption, ModpackLoaderOption, ModpackSearchRequest, ModpackSort,
+    ModpackSortOption, ModpackSource, ModpackVersionQuery, ModpackVersionTypeOption,
+    ModrinthModpackFilter, PackKind,
 };
 pub use update::{
     InstalledList, InstalledResource, ResourceImportResult, ResourceImportSkip,

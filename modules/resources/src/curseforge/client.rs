@@ -2,6 +2,9 @@
 //!
 //! 按 CurseForge 第三方 API 条款，响应只在内存中使用，不写入磁盘缓存。
 
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
 use reqwest::header::{CONTENT_TYPE, HeaderValue, RETRY_AFTER};
 use reqwest::{Method, StatusCode, Url};
 use serde::de::DeserializeOwned;
@@ -9,7 +12,8 @@ use tmcl_common::{AppError, AppResult, ErrorCode, TaskCtx};
 use tmcl_net::{HttpClient, RetryPolicy};
 
 use super::models::{
-    ClassId, File, FingerprintMatches, MINECRAFT_GAME_ID, Mod, ModLoaderType, Page, SortField,
+    Category, ClassId, File, FingerprintMatches, GameVersionType, GameVersionsByType,
+    MINECRAFT_GAME_ID, Mod, ModLoaderType, Page, SortField, SortOrder,
 };
 use crate::gzip;
 use crate::modrinth::USER_AGENT;
@@ -30,6 +34,26 @@ const MAX_PAGE_SIZE: u32 = 50;
 /// 搜索最多能翻到前 10000 条（`index + pageSize ≤ 10000`）。
 const MAX_SEARCH_WINDOW: u32 = 10_000;
 
+/// CurseForge 搜索 `modLoaderTypes` 最多支持 5 项。
+pub const MAX_LOADER_FILTERS: usize = 5;
+
+/// CurseForge 搜索 `categoryIds` 最多支持 10 项。
+pub const MAX_CATEGORY_FILTERS: usize = 10;
+
+/// 筛选项元数据内存缓存有效期（30 分钟；按条款仅存内存，严禁写入磁盘）。
+const META_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+
+/// CurseForge 整合包筛选所需的平台元数据（仅内存缓存，不落盘）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurseForgeModpackMeta {
+    /// 整合包分类（`/v1/categories?gameId=432&classId=4471`）。
+    pub categories: Vec<Category>,
+    /// 游戏版本分组（`/v1/games/432/version-types`）。
+    pub version_types: Vec<GameVersionType>,
+    /// 各版本组下的版本列表（`/v1/games/432/versions`）。
+    pub versions_by_type: Vec<GameVersionsByType>,
+}
+
 /// CurseForge API 客户端。克隆开销很小。
 ///
 /// 超时、连接失败、429 与 5xx 按 [`RetryPolicy`] 重试，等待期间可被 `ctx` 取消。
@@ -41,6 +65,7 @@ pub struct CurseForgeClient {
     base: String,
     key: HeaderValue,
     retry: RetryPolicy,
+    meta_cache: Arc<tokio::sync::Mutex<Option<(Instant, CurseForgeModpackMeta)>>>,
 }
 
 impl std::fmt::Debug for CurseForgeClient {
@@ -76,6 +101,7 @@ impl CurseForgeClient {
             base: base.trim_end_matches('/').to_owned(),
             key,
             retry: RetryPolicy::default(),
+            meta_cache: Arc::new(tokio::sync::Mutex::new(None)),
         })
     }
 
@@ -89,6 +115,67 @@ impl CurseForgeClient {
     pub async fn search(&self, query: &SearchQuery, ctx: &TaskCtx) -> AppResult<Page<Mod>> {
         let url = self.url(&["mods", "search"], &query.params())?;
         self.get_json(url, ctx).await
+    }
+
+    /// 搜索整合包（`GET /mods/search`，带完整原生排序方向与专属筛选条件）。
+    pub async fn search_modpacks(
+        &self,
+        query: &ModpackSearchQuery,
+        ctx: &TaskCtx,
+    ) -> AppResult<Page<Mod>> {
+        let url = self.url(&["mods", "search"], &query.params())?;
+        self.get_json(url, ctx).await
+    }
+
+    /// 获取指定顶级类别下的分类列表（`GET /categories?gameId=432&classId=...`）。
+    pub async fn categories(&self, class_id: ClassId, ctx: &TaskCtx) -> AppResult<Vec<Category>> {
+        let url = self.url(
+            &["categories"],
+            &[
+                ("gameId", MINECRAFT_GAME_ID.to_string()),
+                ("classId", class_id.as_i64().to_string()),
+            ],
+        )?;
+        let data: Data<Vec<Category>> = self.get_json(url, ctx).await?;
+        Ok(data.data)
+    }
+
+    /// 获取 Minecraft 的游戏版本分组（`GET /games/432/version-types`）。
+    pub async fn version_types(&self, ctx: &TaskCtx) -> AppResult<Vec<GameVersionType>> {
+        let game = MINECRAFT_GAME_ID.to_string();
+        let url = self.url(&["games", &game, "version-types"], &[])?;
+        let data: Data<Vec<GameVersionType>> = self.get_json(url, ctx).await?;
+        Ok(data.data)
+    }
+
+    /// 获取 Minecraft 按分组归类的游戏版本（`GET /games/432/versions`）。
+    pub async fn versions_by_type(&self, ctx: &TaskCtx) -> AppResult<Vec<GameVersionsByType>> {
+        let game = MINECRAFT_GAME_ID.to_string();
+        let url = self.url(&["games", &game, "versions"], &[])?;
+        let data: Data<Vec<GameVersionsByType>> = self.get_json(url, ctx).await?;
+        Ok(data.data)
+    }
+
+    /// 获取整合包筛选所需的分类与游戏版本元数据，30 分钟内复用内存缓存（严禁写盘）。
+    pub async fn modpack_meta(&self, ctx: &TaskCtx) -> AppResult<CurseForgeModpackMeta> {
+        let mut guard = self.meta_cache.lock().await;
+        if let Some((fetched_at, cached)) = guard.as_ref()
+            && fetched_at.elapsed() < META_CACHE_TTL
+        {
+            return Ok(cached.clone());
+        }
+        let (categories, version_types, versions_by_type) = tokio::try_join!(
+            self.categories(ClassId::Modpacks, ctx),
+            self.version_types(ctx),
+            self.versions_by_type(ctx),
+        )?;
+        let meta = CurseForgeModpackMeta {
+            categories,
+            version_types,
+            versions_by_type,
+        };
+        *guard = Some((Instant::now(), meta.clone()));
+        Ok(meta)
     }
 
     /// 按 ID 获取项目（`GET /mods/{id}`），不存在时返回 `None`。
@@ -348,18 +435,131 @@ impl SearchQuery {
         }
         params.push(("sortField", self.sort.as_i64().to_string()));
         params.push(("sortOrder", "desc".to_owned()));
-        let offset = self.offset.min(MAX_SEARCH_WINDOW - 1);
-        let limit = match self.limit {
-            0 => 20,
-            n => n.min(MAX_PAGE_SIZE),
-        }
-        .min(MAX_SEARCH_WINDOW - offset);
-        if offset > 0 {
-            params.push(("index", offset.to_string()));
-        }
-        params.push(("pageSize", limit.to_string()));
+        append_pagination(&mut params, self.offset, self.limit);
         params
     }
+}
+
+/// 整合包搜索条件（固定 `gameId=432`、`classId=4471`），支持原生排序方向与平台专属筛选。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModpackSearchQuery {
+    /// 关键词（`searchFilter`），可为空。
+    pub query: String,
+    /// 游戏版本（单项走 `gameVersion`，多项走 `gameVersions` JSON 数组，或关系）。
+    pub game_versions: Vec<String>,
+    /// 游戏版本分组（`gameVersionTypeId`）。
+    pub game_version_type_id: Option<u32>,
+    /// 加载器（单项走 `modLoaderType`，多项走 `modLoaderTypes`，或关系，最多 5 项）。
+    pub loaders: Vec<ModLoaderType>,
+    /// 分类 ID（单项走 `categoryId`，多项走 `categoryIds`，且关系，最多 10 项）。
+    pub category_ids: Vec<u32>,
+    /// 精确项目短名（`slug`）。
+    pub slug: Option<String>,
+    /// 作者 ID（`authorId`）。
+    pub author_id: Option<u32>,
+    /// 主要作者 ID（`primaryAuthorId`）。
+    pub primary_author_id: Option<u32>,
+    /// 排序字段。
+    pub sort: SortField,
+    /// 排序方向。
+    pub sort_order: SortOrder,
+    /// 跳过的条数。
+    pub offset: u32,
+    /// 每页条数，0 表示 20，超过 50 按 50 处理。
+    pub limit: u32,
+}
+
+impl Default for ModpackSearchQuery {
+    fn default() -> Self {
+        Self {
+            query: String::new(),
+            game_versions: Vec::new(),
+            game_version_type_id: None,
+            loaders: Vec::new(),
+            category_ids: Vec::new(),
+            slug: None,
+            author_id: None,
+            primary_author_id: None,
+            sort: SortField::Featured,
+            sort_order: SortOrder::Desc,
+            offset: 0,
+            limit: 0,
+        }
+    }
+}
+
+impl ModpackSearchQuery {
+    /// 生成 `GET /v1/mods/search` 查询参数。
+    pub fn params(&self) -> Vec<(&'static str, String)> {
+        let mut params = vec![
+            ("gameId", MINECRAFT_GAME_ID.to_string()),
+            ("classId", ClassId::Modpacks.as_i64().to_string()),
+        ];
+        if !self.query.trim().is_empty() {
+            params.push(("searchFilter", self.query.trim().to_owned()));
+        }
+        match self.game_versions.as_slice() {
+            [] => {}
+            [one] => params.push(("gameVersion", one.clone())),
+            many => params.push(("gameVersions", serde_json::json!(many).to_string())),
+        }
+        if let Some(type_id) = self.game_version_type_id {
+            params.push(("gameVersionTypeId", type_id.to_string()));
+        }
+        let loaders: Vec<i64> = self
+            .loaders
+            .iter()
+            .take(MAX_LOADER_FILTERS)
+            .map(|l| l.as_i64())
+            .collect();
+        match loaders.as_slice() {
+            [] => {}
+            [one] => params.push(("modLoaderType", one.to_string())),
+            many => params.push(("modLoaderTypes", serde_json::json!(many).to_string())),
+        }
+        let categories: Vec<u32> = self
+            .category_ids
+            .iter()
+            .copied()
+            .take(MAX_CATEGORY_FILTERS)
+            .collect();
+        match categories.as_slice() {
+            [] => {}
+            [one] => params.push(("categoryId", one.to_string())),
+            many => params.push(("categoryIds", serde_json::json!(many).to_string())),
+        }
+        if let Some(slug) = self
+            .slug
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            params.push(("slug", slug.to_owned()));
+        }
+        if let Some(author_id) = self.author_id {
+            params.push(("authorId", author_id.to_string()));
+        }
+        if let Some(primary_author_id) = self.primary_author_id {
+            params.push(("primaryAuthorId", primary_author_id.to_string()));
+        }
+        params.push(("sortField", self.sort.as_i64().to_string()));
+        params.push(("sortOrder", self.sort_order.as_api_str().to_owned()));
+        append_pagination(&mut params, self.offset, self.limit);
+        params
+    }
+}
+
+fn append_pagination(params: &mut Vec<(&'static str, String)>, offset: u32, limit: u32) {
+    let offset = offset.min(MAX_SEARCH_WINDOW - 1);
+    let limit = match limit {
+        0 => 20,
+        n => n.min(MAX_PAGE_SIZE),
+    }
+    .min(MAX_SEARCH_WINDOW - offset);
+    if offset > 0 {
+        params.push(("index", offset.to_string()));
+    }
+    params.push(("pageSize", limit.to_string()));
 }
 
 /// 列出项目文件时的过滤条件，空字段表示不限。

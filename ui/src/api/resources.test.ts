@@ -10,6 +10,7 @@ import {
   resourcesInstalled,
   resourcesInstallPlan,
   resourcesModpackExport,
+  resourcesModpackFilters,
   resourcesModpackInspect,
   resourcesModpackInstall,
   resourcesModpackSearch,
@@ -87,12 +88,38 @@ describe("resources commands", () => {
     const update = { ...dir, file_names: ["a.jar"] };
     await resourcesUpdate(update);
     expect(tauriInvoke).toHaveBeenLastCalledWith("resources_update", { args: update });
-    await resourcesModpackSearch({ query: "x" });
+    await resourcesModpackFilters();
+    expect(tauriInvoke).toHaveBeenLastCalledWith("resources_modpack_filters", { args: {} });
+    await resourcesModpackFilters({ platform: "curseforge" });
+    expect(tauriInvoke).toHaveBeenLastCalledWith("resources_modpack_filters", {
+      args: { platform: "curseforge" },
+    });
+    await resourcesModpackSearch({
+      platform: "curseforge",
+      query: "x",
+      sort: "total_downloads",
+      sort_order: "asc",
+      loaders: ["neoforge"],
+      curseforge: { category_ids: [4472] },
+    });
     expect(tauriInvoke).toHaveBeenLastCalledWith("resources_modpack_search", {
-      args: { query: "x" },
+      args: {
+        platform: "curseforge",
+        query: "x",
+        sort: "total_downloads",
+        sort_order: "asc",
+        loaders: ["neoforge"],
+        curseforge: { category_ids: [4472] },
+      },
     });
     tauriInvoke.mockResolvedValueOnce({ versions: [] });
-    expect(await resourcesModpackVersions({ project_id: "p" })).toEqual([]);
+    expect(
+      await resourcesModpackVersions({
+        project_id: "p",
+        game_versions: ["1.21.1"],
+        loaders: ["fabric"],
+      }),
+    ).toEqual([]);
     await resourcesModpackInspect({ path: "/a.mrpack" });
     expect(tauriInvoke).toHaveBeenLastCalledWith("resources_modpack_inspect", {
       args: { path: "/a.mrpack" },

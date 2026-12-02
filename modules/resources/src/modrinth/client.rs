@@ -13,7 +13,8 @@ use tmcl_net::{HttpClient, RetryPolicy};
 use crate::gzip;
 
 use super::models::{
-    HashAlgorithm, Project, ProjectDependencies, ProjectType, SearchIndex, SearchResponse, Version,
+    CategoryTag, GameVersionTag, HashAlgorithm, LicenseTag, LoaderTag, Project,
+    ProjectDependencies, ProjectType, SearchIndex, SearchResponse, Version,
 };
 
 /// Modrinth API v2 的地址。
@@ -28,7 +29,23 @@ const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_secs(60);
 /// 搜索每页最多 100 条（API 限制）。
 const MAX_SEARCH_LIMIT: u32 = 100;
 
-/// Modrinth API 客户端，克隆后共享同一个速率限制状态。
+/// 标签元数据内存缓存有效期（30 分钟）。
+const TAG_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+
+/// 整合包筛选所需的 Modrinth 标签元数据集合（内存缓存）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModpackTags {
+    /// 游戏版本标签。
+    pub game_versions: Vec<GameVersionTag>,
+    /// 加载器标签（原始列表，调用方按 `supported_project_types` 过滤）。
+    pub loaders: Vec<LoaderTag>,
+    /// 分类标签（原始列表，调用方按 `project_type == "modpack"` 过滤）。
+    pub categories: Vec<CategoryTag>,
+    /// 许可证标签。
+    pub licenses: Vec<LicenseTag>,
+}
+
+/// Modrinth API 客户端，克隆后共享同一个速率限制状态与标签内存缓存。
 ///
 /// 速率限制：每个响应都会读取 `X-Ratelimit-Remaining` / `X-Ratelimit-Reset`，额度用完时下一个
 /// 请求先等到窗口重置；收到 429 时按响应头（或 `Retry-After`）等待后重试。
@@ -40,6 +57,7 @@ pub struct ModrinthClient {
     base: String,
     retry: RetryPolicy,
     limiter: Arc<RateLimiter>,
+    tag_cache: Arc<tokio::sync::Mutex<Option<(Instant, ModpackTags)>>>,
 }
 
 impl ModrinthClient {
@@ -65,6 +83,7 @@ impl ModrinthClient {
             base: base.trim_end_matches('/').to_owned(),
             retry: RetryPolicy::default(),
             limiter: Arc::new(RateLimiter::default()),
+            tag_cache: Arc::new(tokio::sync::Mutex::new(None)),
         })
     }
 
@@ -185,6 +204,54 @@ impl ModrinthClient {
         });
         self.post_json(&["version_files", "update"], &body, ctx)
             .await
+    }
+
+    /// 获取游戏版本标签（`GET /tag/game_version`）。
+    pub async fn game_version_tags(&self, ctx: &TaskCtx) -> AppResult<Vec<GameVersionTag>> {
+        let url = self.url(&["tag", "game_version"], &[])?;
+        self.get_json(url, ctx).await
+    }
+
+    /// 获取加载器标签（`GET /tag/loader`）。
+    pub async fn loader_tags(&self, ctx: &TaskCtx) -> AppResult<Vec<LoaderTag>> {
+        let url = self.url(&["tag", "loader"], &[])?;
+        self.get_json(url, ctx).await
+    }
+
+    /// 获取分类标签（`GET /tag/category`）。
+    pub async fn category_tags(&self, ctx: &TaskCtx) -> AppResult<Vec<CategoryTag>> {
+        let url = self.url(&["tag", "category"], &[])?;
+        self.get_json(url, ctx).await
+    }
+
+    /// 获取许可证标签（`GET /tag/license`）。
+    pub async fn license_tags(&self, ctx: &TaskCtx) -> AppResult<Vec<LicenseTag>> {
+        let url = self.url(&["tag", "license"], &[])?;
+        self.get_json(url, ctx).await
+    }
+
+    /// 获取整合包筛选所需的四类标签元数据，30 分钟内复用内存缓存。
+    pub async fn modpack_tags(&self, ctx: &TaskCtx) -> AppResult<ModpackTags> {
+        let mut guard = self.tag_cache.lock().await;
+        if let Some((fetched_at, cached)) = guard.as_ref()
+            && fetched_at.elapsed() < TAG_CACHE_TTL
+        {
+            return Ok(cached.clone());
+        }
+        let (game_versions, loaders, categories, licenses) = tokio::try_join!(
+            self.game_version_tags(ctx),
+            self.loader_tags(ctx),
+            self.category_tags(ctx),
+            self.license_tags(ctx),
+        )?;
+        let tags = ModpackTags {
+            game_versions,
+            loaders,
+            categories,
+            licenses,
+        };
+        *guard = Some((Instant::now(), tags.clone()));
+        Ok(tags)
     }
 
     /// 拼出 `<base>/<segments...>?<query>`，路径段会被百分号编码。
@@ -310,6 +377,17 @@ pub struct SearchQuery {
     pub loaders: Vec<String>,
     /// 分类（如 `optimization`），需全部满足。
     pub categories: Vec<String>,
+    /// 运行环境（如 `client_only`、`client_and_server`），满足任一即可。
+    pub environments: Vec<String>,
+    /// 是否开源（`open_source:true` / `open_source:false`）。
+    pub open_source: Option<bool>,
+    /// 许可证 SPDX 标识（如 `MIT`），满足任一即可。
+    pub licenses: Vec<String>,
+    /// 内容披露标识（如 `ai_content`），满足任一即可。
+    pub disclosure_types: Vec<String>,
+    /// 归档状态：`None` 为平台默认（包含归档），`Some(false)` 为排除归档（`disclosure_types!=archived`），
+    /// `Some(true)` 为仅归档（`disclosure_types:archived`）。
+    pub archived: Option<bool>,
     /// 排序方式。
     pub index: SearchIndex,
     /// 跳过的条数，用于翻页。
@@ -343,6 +421,17 @@ impl SearchQuery {
                 .iter()
                 .map(|c| vec![format!("categories:{c}")]),
         );
+        facets.extend(any_of("environment", &self.environments));
+        if let Some(open_source) = self.open_source {
+            facets.push(vec![format!("open_source:{open_source}")]);
+        }
+        facets.extend(any_of("license", &self.licenses));
+        facets.extend(any_of("disclosure_types", &self.disclosure_types));
+        match self.archived {
+            Some(false) => facets.push(vec!["disclosure_types!=archived".to_owned()]),
+            Some(true) => facets.push(vec!["disclosure_types:archived".to_owned()]),
+            None => {}
+        }
         facets
     }
 

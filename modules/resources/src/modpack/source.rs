@@ -13,7 +13,14 @@ use crate::browse::{
     BrowseQuery, ResourceChannel, ResourceHit, ResourcePage, ResourceSort, ResourceVersion,
     is_not_found, usable_image_url,
 };
-use crate::curseforge::{self, ClassId, CurseForgeClient, FileFilter, ReleaseType, SortField};
+use crate::curseforge::{
+    self, ClassId, CurseForgeClient, FileFilter, MINECRAFT_GAME_ID, ModLoaderType,
+    ModpackSearchQuery, ReleaseType, SortField, SortOrder,
+};
+use crate::modpack::filter::{
+    ModpackFilterOptions, ModpackSearchRequest, ModpackSort, ModpackVersionQuery,
+    build_curseforge_options, build_modrinth_options, clean_strings, parse_curseforge_loader,
+};
 use crate::modrinth::{ModrinthClient, ProjectType, SearchQuery, VersionFilter};
 
 /// 下载整合包文件的阶段名。
@@ -68,6 +75,24 @@ impl FetchedPack {
     }
 }
 
+/// 获取 Modrinth 整合包原生排序与筛选项元数据（内存缓存）。
+pub async fn filters_modrinth(
+    client: &ModrinthClient,
+    ctx: &TaskCtx,
+) -> AppResult<ModpackFilterOptions> {
+    let tags = client.modpack_tags(ctx).await?;
+    Ok(build_modrinth_options(tags))
+}
+
+/// 获取 CurseForge 整合包原生排序与筛选项元数据（仅内存缓存，严禁写盘）。
+pub async fn filters_curseforge(
+    client: &CurseForgeClient,
+    ctx: &TaskCtx,
+) -> AppResult<ModpackFilterOptions> {
+    let meta = client.modpack_meta(ctx).await?;
+    Ok(build_curseforge_options(meta))
+}
+
 /// 在 Modrinth 搜索整合包；`game_version` 给定时只返回支持该游戏版本的。
 pub async fn search(
     client: &ModrinthClient,
@@ -75,18 +100,47 @@ pub async fn search(
     query: &BrowseQuery,
     ctx: &TaskCtx,
 ) -> AppResult<ResourcePage> {
-    let search = SearchQuery {
-        query: query.query.trim().to_owned(),
-        project_type: Some(ProjectType::Modpack),
+    let sort = match query.sort {
+        ResourceSort::Relevance => ModpackSort::Relevance,
+        ResourceSort::Downloads => ModpackSort::Downloads,
+        ResourceSort::Follows => ModpackSort::Follows,
+        ResourceSort::Newest => ModpackSort::Newest,
+        ResourceSort::Updated => ModpackSort::Updated,
+    };
+    let req = ModpackSearchRequest {
+        query: query.query.clone(),
         game_versions: game_version.map(ToOwned::to_owned).into_iter().collect(),
-        loaders: Vec::new(),
-        categories: Vec::new(),
-        index: query.sort.into(),
+        sort: Some(sort),
         offset: query.offset,
-        limit: if query.limit == 0 {
+        limit: query.limit,
+        ..ModpackSearchRequest::default()
+    };
+    search_modpacks(client, &req, ctx).await
+}
+
+/// 在 Modrinth 按完整原生排序与筛选条件搜索整合包（固定 `project_type:modpack`）。
+pub async fn search_modpacks(
+    client: &ModrinthClient,
+    req: &ModpackSearchRequest,
+    ctx: &TaskCtx,
+) -> AppResult<ResourcePage> {
+    let search = SearchQuery {
+        query: req.query.trim().to_owned(),
+        project_type: Some(ProjectType::Modpack),
+        game_versions: clean_strings(req.game_versions.clone()),
+        loaders: clean_strings(req.loaders.clone()),
+        categories: clean_strings(req.categories.clone()),
+        environments: clean_strings(req.modrinth.environments.clone().unwrap_or_default()),
+        open_source: req.modrinth.open_source,
+        licenses: clean_strings(req.modrinth.licenses.clone().unwrap_or_default()),
+        disclosure_types: clean_strings(req.modrinth.disclosure_types.clone().unwrap_or_default()),
+        archived: req.modrinth.archived.unwrap_or_default().as_query_flag(),
+        index: req.sort.unwrap_or(ModpackSort::Relevance).modrinth_index(),
+        offset: req.offset,
+        limit: if req.limit == 0 {
             DEFAULT_LIMIT
         } else {
-            query.limit
+            req.limit
         },
     };
     let response = client.search(&search, ctx).await?;
@@ -106,9 +160,23 @@ pub async fn versions(
     game_version: Option<&str>,
     ctx: &TaskCtx,
 ) -> AppResult<Vec<ResourceVersion>> {
-    let filter = VersionFilter {
-        loaders: Vec::new(),
+    let filter = ModpackVersionQuery {
         game_versions: game_version.map(ToOwned::to_owned).into_iter().collect(),
+        loaders: Vec::new(),
+    };
+    versions_filtered(client, project_id, &filter, ctx).await
+}
+
+/// 列出 Modrinth 整合包项目的版本，继承已选的游戏版本与加载器过滤条件。
+pub async fn versions_filtered(
+    client: &ModrinthClient,
+    project_id: &str,
+    query: &ModpackVersionQuery,
+    ctx: &TaskCtx,
+) -> AppResult<Vec<ResourceVersion>> {
+    let filter = VersionFilter {
+        loaders: clean_strings(query.loaders.clone()),
+        game_versions: clean_strings(query.game_versions.clone()),
         featured: None,
         // 版本列表不显示更新日志；整合包版本多（如 Fabulously Optimized 有近 500 个），省下不少流量。
         without_changelog: true,
@@ -131,20 +199,72 @@ pub async fn search_curseforge(
     query: &BrowseQuery,
     ctx: &TaskCtx,
 ) -> AppResult<ResourcePage> {
-    let search = curseforge::SearchQuery {
-        query: query.query.trim().to_owned(),
-        class_id: Some(ClassId::Modpacks),
-        game_version: game_version.map(ToOwned::to_owned),
-        loader: None,
-        sort: sort_field(query.sort),
+    let sort = match query.sort {
+        ResourceSort::Relevance => ModpackSort::Featured,
+        ResourceSort::Downloads => ModpackSort::TotalDownloads,
+        ResourceSort::Follows => ModpackSort::Popularity,
+        ResourceSort::Newest => ModpackSort::ReleasedDate,
+        ResourceSort::Updated => ModpackSort::LastUpdated,
+    };
+    let req = ModpackSearchRequest {
+        query: query.query.clone(),
+        game_versions: game_version.map(ToOwned::to_owned).into_iter().collect(),
+        sort: Some(sort),
         offset: query.offset,
-        limit: if query.limit == 0 {
+        limit: query.limit,
+        ..ModpackSearchRequest::default()
+    };
+    search_curseforge_modpacks(client, &req, ctx).await
+}
+
+/// 在 CurseForge 按完整原生排序、方向与专属筛选条件搜索整合包（固定 `gameId=432, classId=4471`）。
+pub async fn search_curseforge_modpacks(
+    client: &CurseForgeClient,
+    req: &ModpackSearchRequest,
+    ctx: &TaskCtx,
+) -> AppResult<ResourcePage> {
+    let game_versions = clean_strings(req.game_versions.clone());
+    let loaders = dedup_cf_loaders(&req.loaders);
+    let category_ids = collect_cf_category_ids(&req.categories, &req.curseforge.category_ids);
+    let sort = req.sort.unwrap_or(ModpackSort::Featured);
+    let sort_order = sort.resolve_curseforge_order(req.sort_order);
+    let project_ids =
+        collect_cf_project_ids(req.curseforge.project_id, &req.curseforge.project_ids);
+
+    if !project_ids.is_empty() {
+        return lookup_curseforge_modpacks_by_id(
+            client,
+            &project_ids,
+            req,
+            &game_versions,
+            &loaders,
+            &category_ids,
+            sort,
+            sort_order,
+            ctx,
+        )
+        .await;
+    }
+
+    let search = ModpackSearchQuery {
+        query: req.query.trim().to_owned(),
+        game_versions,
+        game_version_type_id: req.curseforge.game_version_type_id,
+        loaders,
+        category_ids,
+        slug: req.curseforge.slug.clone(),
+        author_id: req.curseforge.author_id,
+        primary_author_id: req.curseforge.primary_author_id,
+        sort: sort.curseforge_field(),
+        sort_order,
+        offset: req.offset,
+        limit: if req.limit == 0 {
             DEFAULT_LIMIT
         } else {
-            query.limit
+            req.limit
         },
     };
-    let page = client.search(&search, ctx).await?;
+    let page = client.search_modpacks(&search, ctx).await?;
     Ok(ResourcePage {
         hits: page.data.into_iter().map(hit_from_mod).collect(),
         offset: page.pagination.index,
@@ -154,6 +274,205 @@ pub async fn search_curseforge(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn lookup_curseforge_modpacks_by_id(
+    client: &CurseForgeClient,
+    project_ids: &[u32],
+    req: &ModpackSearchRequest,
+    game_versions: &[String],
+    loaders: &[ModLoaderType],
+    category_ids: &[u32],
+    sort: ModpackSort,
+    sort_order: SortOrder,
+    ctx: &TaskCtx,
+) -> AppResult<ResourcePage> {
+    let raw = match project_ids {
+        [id] => client.project(*id, ctx).await?.into_iter().collect(),
+        ids => {
+            let mut fetched = client.projects(ids, ctx).await?;
+            // 默认保持请求的 ID 顺序。
+            fetched.sort_by_key(|m| ids.iter().position(|x| *x == m.id).unwrap_or(usize::MAX));
+            fetched
+        }
+    };
+    let mut matched: Vec<curseforge::Mod> = raw
+        .into_iter()
+        .filter(|m| matches_cf_modpack(m, req, game_versions, loaders, category_ids))
+        .collect();
+    if matched.len() > 1 {
+        sort_cf_mods_in_memory(&mut matched, sort, sort_order);
+    }
+    let total_hits = matched.len() as u64;
+    let limit = if req.limit == 0 {
+        DEFAULT_LIMIT
+    } else {
+        req.limit.min(50)
+    };
+    let hits = matched
+        .into_iter()
+        .skip(req.offset as usize)
+        .take(limit as usize)
+        .map(hit_from_mod)
+        .collect();
+    Ok(ResourcePage {
+        hits,
+        offset: req.offset,
+        limit,
+        total_hits,
+        failed: Vec::new(),
+    })
+}
+
+fn matches_cf_modpack(
+    m: &curseforge::Mod,
+    req: &ModpackSearchRequest,
+    game_versions: &[String],
+    loaders: &[ModLoaderType],
+    category_ids: &[u32],
+) -> bool {
+    if m.game_id.is_some_and(|g| g != MINECRAFT_GAME_ID) || m.class_id != Some(ClassId::Modpacks) {
+        return false;
+    }
+    let kw = req.query.trim().to_lowercase();
+    if !kw.is_empty()
+        && !m.name.to_lowercase().contains(&kw)
+        && !m.slug.to_lowercase().contains(&kw)
+        && !m.summary.to_lowercase().contains(&kw)
+    {
+        return false;
+    }
+    if let Some(slug) = req
+        .curseforge
+        .slug
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        && !m.slug.eq_ignore_ascii_case(slug)
+    {
+        return false;
+    }
+    if let Some(author_id) = req.curseforge.author_id
+        && !m.authors.iter().any(|a| a.id == Some(author_id))
+    {
+        return false;
+    }
+    if let Some(primary_id) = req.curseforge.primary_author_id
+        && m.authors.first().and_then(|a| a.id) != Some(primary_id)
+    {
+        return false;
+    }
+    if !category_ids.is_empty()
+        && !category_ids
+            .iter()
+            .all(|cid| m.categories.iter().any(|c| c.id == *cid))
+    {
+        return false;
+    }
+    if !game_versions.is_empty()
+        && !m
+            .latest_files_indexes
+            .iter()
+            .any(|idx| game_versions.iter().any(|gv| gv == &idx.game_version))
+    {
+        return false;
+    }
+    if let Some(vt_id) = req.curseforge.game_version_type_id
+        && !m
+            .latest_files_indexes
+            .iter()
+            .any(|idx| idx.game_version_type_id == Some(vt_id))
+    {
+        return false;
+    }
+    if !loaders.is_empty()
+        && !m
+            .latest_files_indexes
+            .iter()
+            .any(|idx| idx.mod_loader.is_some_and(|l| loaders.contains(&l)))
+    {
+        return false;
+    }
+    true
+}
+
+fn sort_cf_mods_in_memory(mods: &mut [curseforge::Mod], sort: ModpackSort, order: SortOrder) {
+    mods.sort_by(|a, b| {
+        let cmp = match sort.curseforge_field() {
+            SortField::TotalDownloads => a.download_count.total_cmp(&b.download_count),
+            SortField::LastUpdated => a.date_modified.cmp(&b.date_modified),
+            SortField::ReleasedDate => a.date_released.cmp(&b.date_released),
+            SortField::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+            SortField::Author => {
+                let aa = a.authors.first().map(|x| x.name.to_lowercase());
+                let ba = b.authors.first().map(|x| x.name.to_lowercase());
+                aa.cmp(&ba)
+            }
+            SortField::Category => {
+                let ac = a.categories.first().map(|x| x.name.to_lowercase());
+                let bc = b.categories.first().map(|x| x.name.to_lowercase());
+                ac.cmp(&bc)
+            }
+            SortField::GameVersion => {
+                let ag = a.latest_files_indexes.first().map(|x| &x.game_version);
+                let bg = b.latest_files_indexes.first().map(|x| &x.game_version);
+                ag.cmp(&bg)
+            }
+            _ => return std::cmp::Ordering::Equal,
+        };
+        match order {
+            SortOrder::Asc => cmp,
+            SortOrder::Desc => cmp.reverse(),
+        }
+    });
+}
+
+fn dedup_cf_loaders(loaders: &[String]) -> Vec<ModLoaderType> {
+    let mut out = Vec::new();
+    for raw in loaders {
+        if let Some(loader) = parse_curseforge_loader(raw)
+            && !out.contains(&loader)
+        {
+            out.push(loader);
+        }
+    }
+    out
+}
+
+fn collect_cf_category_ids(categories: &[String], explicit: &Option<Vec<u32>>) -> Vec<u32> {
+    let mut out = Vec::new();
+    if let Some(ids) = explicit {
+        for &id in ids {
+            if id > 0 && !out.contains(&id) {
+                out.push(id);
+            }
+        }
+    }
+    for raw in categories {
+        if let Ok(id) = raw.trim().parse::<u32>()
+            && id > 0
+            && !out.contains(&id)
+        {
+            out.push(id);
+        }
+    }
+    out
+}
+
+fn collect_cf_project_ids(single: Option<u32>, many: &Option<Vec<u32>>) -> Vec<u32> {
+    let mut out = Vec::new();
+    if let Some(id) = single.filter(|&id| id > 0) {
+        out.push(id);
+    }
+    if let Some(ids) = many {
+        for &id in ids {
+            if id > 0 && !out.contains(&id) {
+                out.push(id);
+            }
+        }
+    }
+    out
+}
+
 /// 列出 CurseForge 整合包项目的文件（最多 50 个），新文件在前；项目不存在时为空列表。
 pub async fn versions_curseforge(
     client: &CurseForgeClient,
@@ -161,11 +480,28 @@ pub async fn versions_curseforge(
     game_version: Option<&str>,
     ctx: &TaskCtx,
 ) -> AppResult<Vec<ResourceVersion>> {
+    let query = ModpackVersionQuery {
+        game_versions: game_version.map(ToOwned::to_owned).into_iter().collect(),
+        loaders: Vec::new(),
+    };
+    versions_curseforge_filtered(client, project_id, &query, ctx).await
+}
+
+/// 列出 CurseForge 整合包项目的文件（最多 50 个），继承已选的游戏版本与加载器过滤条件。
+pub async fn versions_curseforge_filtered(
+    client: &CurseForgeClient,
+    project_id: &str,
+    query: &ModpackVersionQuery,
+    ctx: &TaskCtx,
+) -> AppResult<Vec<ResourceVersion>> {
     let Ok(id) = project_id.parse::<u32>() else {
         return Ok(Vec::new());
     };
+    let game_versions = clean_strings(query.game_versions.clone());
+    let loaders = dedup_cf_loaders(&query.loaders);
     let filter = FileFilter {
-        game_version: game_version.map(ToOwned::to_owned),
+        game_version: (game_versions.len() == 1).then(|| game_versions[0].clone()),
+        loader: (loaders.len() == 1).then(|| loaders[0]),
         limit: 50,
         ..FileFilter::default()
     };
@@ -177,7 +513,18 @@ pub async fn versions_curseforge(
     Ok(page
         .data
         .iter()
-        .filter(|f| f.is_available)
+        .filter(|f| {
+            f.is_available
+                && (game_versions.len() <= 1
+                    || f.minecraft_versions()
+                        .iter()
+                        .any(|gv| game_versions.contains(gv)))
+                && (loaders.len() <= 1
+                    || f.game_versions
+                        .iter()
+                        .filter_map(|v| ModLoaderType::from_label(v))
+                        .any(|l| loaders.contains(&l)))
+        })
         .map(version_from_file)
         .collect())
 }

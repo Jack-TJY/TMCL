@@ -16,10 +16,11 @@ use tmcl_resources::modpack::{detect, export, source};
 use tmcl_resources::modrinth::ModrinthClient;
 use tmcl_resources::update;
 use tmcl_resources::{
-    InstallPlan, InstallRequest, InstalledList, InstanceTarget, ModpackExport, ModpackFormat,
-    ModpackInfo, ModpackInstaller, ModpackSource, PackKind, ResourceImportResult,
-    ResourceInstaller, ResourceKind, ResourceManager, ResourcePage, ResourcePlatform, ResourceSort,
-    ResourceTarget, ResourceUpdate, ResourceVersion,
+    CurseforgeModpackFilter, InstallPlan, InstallRequest, InstalledList, InstanceTarget,
+    ModpackExport, ModpackFilterOptions, ModpackFormat, ModpackInfo, ModpackInstaller,
+    ModpackSearchRequest, ModpackSort, ModpackSource, ModpackVersionQuery, ModrinthModpackFilter,
+    PackKind, ResourceImportResult, ResourceInstaller, ResourceKind, ResourceManager, ResourcePage,
+    ResourcePlatform, ResourceSort, ResourceTarget, ResourceUpdate, ResourceVersion, SortOrder,
 };
 use ts_rs::TS;
 
@@ -282,6 +283,15 @@ pub struct ResourceSources {
     pub curseforge: bool,
 }
 
+/// `resources_modpack_filters` 的参数；省略时默认查询 Modrinth。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, TS)]
+pub struct ResourcesModpackFiltersArgs {
+    /// 目标平台，默认 Modrinth；为 `curseforge` 且本次构建无 Key 时返回 `RESOURCES_CURSEFORGE_DISABLED`。
+    #[serde(default)]
+    #[ts(optional)]
+    pub platform: Option<ResourcePlatform>,
+}
+
 /// `resources_modpack_search` 的参数。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 pub struct ResourcesModpackSearchArgs {
@@ -292,22 +302,73 @@ pub struct ResourcesModpackSearchArgs {
     /// 关键词，可为空。
     #[serde(default)]
     pub query: String,
-    /// 只要支持该游戏版本的整合包；省略表示不限。
+    /// 只要支持该游戏版本的整合包（兼容旧调用；与 `game_versions` 合并）。
     #[serde(default)]
     #[ts(optional)]
     pub game_version: Option<String>,
-    /// 排序方式，默认相关度。
+    /// 游戏版本多选过滤（满足任一即可）。
     #[serde(default)]
     #[ts(optional)]
-    pub sort: Option<ResourceSort>,
+    pub game_versions: Option<Vec<String>>,
+    /// 加载器多选过滤（满足任一即可；CurseForge 最多 5 项）。
+    #[serde(default)]
+    #[ts(optional)]
+    pub loaders: Option<Vec<String>>,
+    /// 分类多选过滤（需全部满足；Modrinth 为分类名，CurseForge 为分类 ID 字符串或经 `curseforge.category_ids` 传入，最多 10 项）。
+    #[serde(default)]
+    #[ts(optional)]
+    pub categories: Option<Vec<String>>,
+    /// 原生排序字段；省略时 Modrinth 默认 `relevance`、CurseForge 默认 `featured`。
+    #[serde(default)]
+    #[ts(optional)]
+    pub sort: Option<ModpackSort>,
+    /// 排序方向（仅 CurseForge 支持升降序的字段生效）。
+    #[serde(default)]
+    #[ts(optional)]
+    pub sort_order: Option<SortOrder>,
     /// 跳过的条数。
     #[serde(default)]
     #[ts(optional)]
     pub offset: Option<u32>,
-    /// 每页条数，默认 20，最多 100。
+    /// 每页条数，默认 20，Modrinth 最多 100、CurseForge 最多 50。
     #[serde(default)]
     #[ts(optional)]
     pub limit: Option<u32>,
+    /// Modrinth 专属筛选（运行环境、开源、许可证、内容披露与归档状态）。
+    #[serde(default)]
+    #[ts(optional)]
+    pub modrinth: Option<ModrinthModpackFilter>,
+    /// CurseForge 专属筛选（版本组、分类 ID、短名、作者 ID 与精确项目 ID）。
+    #[serde(default)]
+    #[ts(optional)]
+    pub curseforge: Option<CurseforgeModpackFilter>,
+}
+
+impl ResourcesModpackSearchArgs {
+    fn into_request(self) -> (ResourcePlatform, ModpackSearchRequest) {
+        let mut game_versions = Vec::new();
+        if let Some(single) = self.game_version {
+            game_versions.push(single);
+        }
+        if let Some(many) = self.game_versions {
+            game_versions.extend(many);
+        }
+        (
+            self.platform.unwrap_or_default(),
+            ModpackSearchRequest {
+                query: self.query,
+                game_versions,
+                loaders: self.loaders.unwrap_or_default(),
+                categories: self.categories.unwrap_or_default(),
+                sort: self.sort,
+                sort_order: self.sort_order,
+                offset: self.offset.unwrap_or_default(),
+                limit: self.limit.unwrap_or_default(),
+                modrinth: self.modrinth.unwrap_or_default(),
+                curseforge: self.curseforge.unwrap_or_default(),
+            },
+        )
+    }
 }
 
 /// `resources_modpack_versions` 的参数。
@@ -319,10 +380,45 @@ pub struct ResourcesModpackVersionsArgs {
     pub platform: Option<ResourcePlatform>,
     /// 整合包项目 ID（CurseForge 为十进制数字）。
     pub project_id: String,
-    /// 只要支持该游戏版本的版本；省略表示不限。
+    /// 只要支持该游戏版本的版本（兼容单值调用；与 `game_versions` 合并）。
     #[serde(default)]
     #[ts(optional)]
     pub game_version: Option<String>,
+    /// 只要支持任一所列游戏版本的版本；省略表示不限。
+    #[serde(default)]
+    #[ts(optional)]
+    pub game_versions: Option<Vec<String>>,
+    /// 只要支持该加载器的版本（兼容单值调用；与 `loaders` 合并）。
+    #[serde(default)]
+    #[ts(optional)]
+    pub loader: Option<String>,
+    /// 只要支持任一所列加载器的版本；省略表示不限。
+    #[serde(default)]
+    #[ts(optional)]
+    pub loaders: Option<Vec<String>>,
+}
+
+impl ResourcesModpackVersionsArgs {
+    fn version_query(&self) -> ModpackVersionQuery {
+        let mut game_versions = Vec::new();
+        if let Some(gv) = &self.game_version {
+            game_versions.push(gv.clone());
+        }
+        if let Some(gvs) = &self.game_versions {
+            game_versions.extend(gvs.iter().cloned());
+        }
+        let mut loaders = Vec::new();
+        if let Some(l) = &self.loader {
+            loaders.push(l.clone());
+        }
+        if let Some(ls) = &self.loaders {
+            loaders.extend(ls.iter().cloned());
+        }
+        ModpackVersionQuery {
+            game_versions,
+            loaders,
+        }
+    }
 }
 
 /// `resources_modpack_inspect` 的参数。
@@ -607,6 +703,22 @@ pub fn resources_sources(state: State<'_, AppState>) -> ResourceSources {
     }
 }
 
+/// 获取整合包原生排序选项与平台筛选项元数据（游戏版本、版本组、加载器、分类、环境、许可证等）。
+///
+/// 响应在内存中缓存 30 分钟；CurseForge 响应严格只存内存、不写盘，未配置 Key 时返回
+/// `RESOURCES_CURSEFORGE_DISABLED`。
+#[tauri::command]
+pub async fn resources_modpack_filters(
+    state: State<'_, AppState>,
+    args: Option<ResourcesModpackFiltersArgs>,
+) -> Result<ModpackFilterOptions, AppError> {
+    let ctx = TaskCtx::noop("resources_modpack_filters");
+    match args.unwrap_or_default().platform.unwrap_or_default() {
+        ResourcePlatform::Modrinth => source::filters_modrinth(state.modrinth()?, &ctx).await,
+        ResourcePlatform::Curseforge => source::filters_curseforge(state.curseforge()?, &ctx).await,
+    }
+}
+
 /// 在 Modrinth 或 CurseForge 搜索整合包；没有 CurseForge Key 时搜索 CurseForge 返回
 /// `RESOURCES_CURSEFORGE_DISABLED`。
 #[tauri::command]
@@ -614,38 +726,36 @@ pub async fn resources_modpack_search(
     state: State<'_, AppState>,
     args: ResourcesModpackSearchArgs,
 ) -> Result<ResourcePage, AppError> {
-    let query = BrowseQuery {
-        query: args.query,
-        sort: args.sort.unwrap_or_default(),
-        offset: args.offset.unwrap_or_default(),
-        limit: args.limit.unwrap_or_default(),
-    };
     let ctx = TaskCtx::noop("resources_modpack_search");
-    let game_version = args.game_version.as_deref();
-    match args.platform.unwrap_or_default() {
-        ResourcePlatform::Modrinth => {
-            source::search(state.modrinth()?, game_version, &query, &ctx).await
-        }
+    let (platform, req) = args.into_request();
+    match platform {
+        ResourcePlatform::Modrinth => source::search_modpacks(state.modrinth()?, &req, &ctx).await,
         ResourcePlatform::Curseforge => {
-            source::search_curseforge(state.curseforge()?, game_version, &query, &ctx).await
+            source::search_curseforge_modpacks(state.curseforge()?, &req, &ctx).await
         }
     }
 }
 
-/// 列出整合包项目的版本。
+/// 列出整合包项目的版本（可继承已选的游戏版本与加载器过滤条件）。
 #[tauri::command]
 pub async fn resources_modpack_versions(
     state: State<'_, AppState>,
     args: ResourcesModpackVersionsArgs,
 ) -> Result<ResourceVersionList, AppError> {
     let ctx = TaskCtx::noop("resources_modpack_versions");
-    let (id, game_version) = (&args.project_id, args.game_version.as_deref());
+    let filter = args.version_query();
     let versions = match args.platform.unwrap_or_default() {
         ResourcePlatform::Modrinth => {
-            source::versions(state.modrinth()?, id, game_version, &ctx).await?
+            source::versions_filtered(state.modrinth()?, &args.project_id, &filter, &ctx).await?
         }
         ResourcePlatform::Curseforge => {
-            source::versions_curseforge(state.curseforge()?, id, game_version, &ctx).await?
+            source::versions_curseforge_filtered(
+                state.curseforge()?,
+                &args.project_id,
+                &filter,
+                &ctx,
+            )
+            .await?
         }
     };
     Ok(ResourceVersionList { versions })

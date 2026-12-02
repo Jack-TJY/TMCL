@@ -152,6 +152,12 @@ pub struct SearchHit {
     /// 精选图片地址。
     #[serde(default)]
     pub featured_gallery: Option<String>,
+    /// 适用的运行环境标识（如 `client_only`、`client_and_server`）。
+    #[serde(default)]
+    pub environment: Vec<String>,
+    /// 内容披露标识（如 `archived`、`ai_content`）。
+    #[serde(default)]
+    pub disclosure_types: Vec<String>,
 }
 
 /// `GET /project/{id}` 的响应。
@@ -432,4 +438,53 @@ pub struct ProjectDependencies {
     pub projects: Vec<Project>,
     /// 依赖中指定的具体版本。
     pub versions: Vec<Version>,
+}
+
+/// `GET /tag/game_version` 返回的游戏版本标签。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameVersionTag {
+    /// 版本号（如 `1.20.1`）。
+    pub version: String,
+    /// 版本类型（`release`、`snapshot`、`beta`、`alpha`）。
+    #[serde(default)]
+    pub version_type: String,
+    /// 发布时间（RFC 3339）。
+    #[serde(default)]
+    pub date: String,
+    /// 是否为主要版本。
+    #[serde(default)]
+    pub major: bool,
+}
+
+/// `GET /tag/loader` 返回的加载器标签。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoaderTag {
+    /// 加载器名称（小写，如 `fabric`）。
+    pub name: String,
+    /// 支持的项目类型（如 `["mod", "project", "modpack"]`）。
+    #[serde(default)]
+    pub supported_project_types: Vec<String>,
+}
+
+/// `GET /tag/category` 返回的分类标签。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CategoryTag {
+    /// 分类名称（小写，如 `adventure`）。
+    pub name: String,
+    /// 所属项目类型（如 `modpack`）。
+    #[serde(default)]
+    pub project_type: String,
+    /// 分组标题（如 `categories`）。
+    #[serde(default)]
+    pub header: String,
+}
+
+/// `GET /tag/license` 返回的许可证标签。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LicenseTag {
+    /// SPDX 短标识（如 `MIT`）。
+    pub short: String,
+    /// 完整名称（如 `MIT License`）。
+    #[serde(default)]
+    pub name: String,
 }
