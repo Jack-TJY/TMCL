@@ -14,11 +14,14 @@ pub mod models;
 use tmcl_common::AppResult;
 use tmcl_net::HttpClient;
 
-pub use client::{API_BASE, CurseForgeClient, FileFilter, SearchQuery};
+pub use client::{
+    API_BASE, CurseForgeClient, CurseForgeModpackMeta, FileFilter, MAX_CATEGORY_FILTERS,
+    MAX_LOADER_FILTERS, ModpackSearchQuery, SearchQuery,
+};
 pub use models::{
     Asset, Author, Category, ClassId, File, FileDependency, FileHash, FileIndex, FingerprintMatch,
-    FingerprintMatches, HashAlgo, MINECRAFT_GAME_ID, Mod, ModLinks, ModLoaderType, Page,
-    Pagination, RelationType, ReleaseType, SortField,
+    FingerprintMatches, GameVersionType, GameVersionsByType, HashAlgo, MINECRAFT_GAME_ID, Mod,
+    ModLinks, ModLoaderType, Page, Pagination, RelationType, ReleaseType, SortField, SortOrder,
 };
 
 /// CurseForge 文件 CDN 的域名（`edge.forgecdn.net`、`mediafilez.forgecdn.net`）。

@@ -6,9 +6,9 @@
 pub mod client;
 pub mod models;
 
-pub use client::{API_BASE, ModrinthClient, SearchQuery, USER_AGENT, VersionFilter};
+pub use client::{API_BASE, ModpackTags, ModrinthClient, SearchQuery, USER_AGENT, VersionFilter};
 pub use models::{
-    Dependency, DependencyType, GalleryImage, HashAlgorithm, License, Project, ProjectDependencies,
-    ProjectType, SearchHit, SearchIndex, SearchResponse, SideSupport, Version, VersionFile,
-    VersionFileHashes, VersionType,
+    CategoryTag, Dependency, DependencyType, GalleryImage, GameVersionTag, HashAlgorithm, License,
+    LicenseTag, LoaderTag, Project, ProjectDependencies, ProjectType, SearchHit, SearchIndex,
+    SearchResponse, SideSupport, Version, VersionFile, VersionFileHashes, VersionType,
 };

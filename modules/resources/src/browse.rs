@@ -343,7 +343,6 @@ pub async fn search(
         project_type: Some(kind.project_type()),
         game_versions: vec![target.game_version.clone()],
         loaders: target.loaders(kind),
-        categories: Vec::new(),
         index: query.sort.into(),
         offset: query.offset,
         limit: if query.limit == 0 {
@@ -351,6 +350,7 @@ pub async fn search(
         } else {
             query.limit
         },
+        ..SearchQuery::default()
     };
     let response = client.search(&search, ctx).await?;
     Ok(ResourcePage {
@@ -376,9 +376,7 @@ pub async fn search_any(
     let search = SearchQuery {
         query: query.query.trim().to_owned(),
         project_type: Some(kind.project_type()),
-        game_versions: Vec::new(),
         loaders,
-        categories: Vec::new(),
         index: query.sort.into(),
         offset: query.offset,
         limit: if query.limit == 0 {
@@ -386,6 +384,7 @@ pub async fn search_any(
         } else {
             query.limit
         },
+        ..SearchQuery::default()
     };
     let response = client.search(&search, ctx).await?;
     Ok(ResourcePage {

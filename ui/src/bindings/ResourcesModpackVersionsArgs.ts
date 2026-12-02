@@ -14,6 +14,18 @@ platform?: ResourcePlatform,
  */
 project_id: string, 
 /**
- * 只要支持该游戏版本的版本；省略表示不限。
+ * 只要支持该游戏版本的版本（兼容单值调用；与 `game_versions` 合并）。
  */
-game_version?: string, };
+game_version?: string, 
+/**
+ * 只要支持任一所列游戏版本的版本；省略表示不限。
+ */
+game_versions?: Array<string>, 
+/**
+ * 只要支持该加载器的版本（兼容单值调用；与 `loaders` 合并）。
+ */
+loader?: string, 
+/**
+ * 只要支持任一所列加载器的版本；省略表示不限。
+ */
+loaders?: Array<string>, };

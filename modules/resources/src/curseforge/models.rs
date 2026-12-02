@@ -37,6 +37,9 @@ pub struct Pagination {
 pub struct Mod {
     /// 项目 ID。
     pub id: u32,
+    /// 所属游戏 ID（Minecraft 为 432）。
+    #[serde(default)]
+    pub game_id: Option<u32>,
     /// 名称。
     pub name: String,
     /// 短名，用于网页地址。
@@ -71,6 +74,9 @@ pub struct Mod {
     /// 最后修改时间（RFC 3339）。
     #[serde(default, deserialize_with = "nullable")]
     pub date_modified: String,
+    /// 首次发布时间（RFC 3339）。
+    #[serde(default, deserialize_with = "nullable")]
+    pub date_released: String,
 }
 
 impl Mod {
@@ -123,6 +129,9 @@ pub struct Asset {
 /// 作者。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Author {
+    /// 作者用户 ID。
+    #[serde(default)]
+    pub id: Option<u32>,
     /// 名称。
     pub name: String,
 }
@@ -138,6 +147,12 @@ pub struct Category {
     /// 短名。
     #[serde(default, deserialize_with = "nullable")]
     pub slug: String,
+    /// 所属顶级类别。
+    #[serde(default)]
+    pub class_id: Option<ClassId>,
+    /// 是否为顶级类别本身。
+    #[serde(default)]
+    pub is_class: Option<bool>,
 }
 
 /// `latestFilesIndexes` 的一项。
@@ -148,6 +163,9 @@ pub struct FileIndex {
     pub game_version: String,
     /// 文件 ID。
     pub file_id: u32,
+    /// 游戏版本分组 ID（`gameVersionTypeId`）。
+    #[serde(default)]
+    pub game_version_type_id: Option<u32>,
     /// 加载器，未指定时为 `None`。
     #[serde(default)]
     pub mod_loader: Option<ModLoaderType>,
@@ -462,6 +480,12 @@ int_enum!(
 
 int_enum!(
     /// 搜索排序字段（`sortField`）。
+    ///
+    /// 对 Minecraft 整合包（`gameId=432, classId=4471`）的真机实测结论（2026-12-01）：
+    /// - `1..=8`、`10`、`11` 有效；其中 `1 Featured` 与 `10 FeaturedReleased` 仅 `desc` 具备实际精选语义，
+    ///   `2..=8` 与 `11` 同时支持有效的 `desc` / `asc`。
+    /// - `9 EarlyAccess` 在整合包品类下无独立数据，`desc`/`asc` 返回结果与 `2 Popularity` 完全一致（退化）。
+    /// - `12 Rating` 在整合包品类下 `rating` 全空、`thumbsUpCount` 全为 0，`desc`/`asc` 顺序相同（无效）。
     SortField {
         /// 精选。
         Featured = 1,
@@ -479,13 +503,69 @@ int_enum!(
         Category = 7,
         /// 游戏版本。
         GameVersion = 8,
-        /// 早期访问。
+        /// 早期访问（Minecraft 整合包下退化为热度，不向界面暴露）。
         EarlyAccess = 9,
         /// 精选发布。
         FeaturedReleased = 10,
         /// 发布时间。
         ReleasedDate = 11,
-        /// 评分。
+        /// 评分（Minecraft 整合包无评分数据，不向界面暴露）。
         Rating = 12,
     }
 );
+
+/// 搜索排序方向（`sortOrder`）。
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, Deserialize, ts_rs::TS,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum SortOrder {
+    /// 降序。
+    #[default]
+    Desc,
+    /// 升序。
+    Asc,
+}
+
+impl SortOrder {
+    /// API 参数 `sortOrder` 的取值。
+    pub fn as_api_str(self) -> &'static str {
+        match self {
+            Self::Desc => "desc",
+            Self::Asc => "asc",
+        }
+    }
+}
+
+/// `GET /games/{gameId}/version-types` 返回的游戏版本分组。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameVersionType {
+    /// 版本组 ID（`gameVersionTypeId`）。
+    pub id: u32,
+    /// 游戏 ID。
+    #[serde(default)]
+    pub game_id: u32,
+    /// 显示名称（如 `Minecraft 1.20`、`26.3`）。
+    pub name: String,
+    /// 短名（如 `minecraft-1-20`）。
+    #[serde(default, deserialize_with = "nullable")]
+    pub slug: String,
+    /// 是否为可同步的游戏版本组（加载器、Java、环境等伪分组为 `false`）。
+    #[serde(default)]
+    pub is_syncable: bool,
+    /// 状态（`1` 为正常启用）。
+    #[serde(default)]
+    pub status: i32,
+}
+
+/// `GET /games/{gameId}/versions` 返回的按版本组归类的版本列表。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct GameVersionsByType {
+    /// 对应 [`GameVersionType::id`]。
+    #[serde(rename = "type")]
+    pub type_id: u32,
+    /// 该分组下的版本名称列表。
+    #[serde(default, deserialize_with = "nullable")]
+    pub versions: Vec<String>,
+}

@@ -10,6 +10,7 @@
 pub mod curseforge;
 pub mod detect;
 pub mod export;
+pub mod filter;
 pub mod install;
 pub mod mrpack;
 pub mod source;
@@ -17,6 +18,12 @@ pub mod source;
 pub use curseforge::{DownloadVia, Fallbacks, ManualDownload, RedirectedDownload};
 pub use detect::PackKind;
 pub use export::{ExportSummary, ModpackExport};
+pub use filter::{
+    CurseforgeModpackFilter, ModpackArchiveFilter, ModpackCategoryOption, ModpackFilterOptions,
+    ModpackGameVersionOption, ModpackLicenseOption, ModpackLoaderOption, ModpackSearchRequest,
+    ModpackSort, ModpackSortOption, ModpackVersionQuery, ModpackVersionTypeOption,
+    ModrinthModpackFilter,
+};
 pub use install::{ModpackInstaller, PreparedPack};
 pub use mrpack::{ModpackFormat, ModpackInfo, Mrpack, PackFile};
 pub use source::{FetchedPack, ModpackSource, ResourcePlatform};

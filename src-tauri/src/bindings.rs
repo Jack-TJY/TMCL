@@ -10,7 +10,10 @@ use std::path::{Path, PathBuf};
 
 use tmcl_auth::AccountList;
 use tmcl_common::{AppError, TaskFinished, TaskProgress};
-use tmcl_resources::{InstallPlan, InstalledList, ModpackInfo, ResourceImportResult, ResourcePage};
+use tmcl_resources::{
+    InstallPlan, InstalledList, ModpackFilterOptions, ModpackInfo, ResourceImportResult,
+    ResourcePage,
+};
 use tmcl_sakura::{SakuraPolicy, SakuraUser, StartRequest};
 use tmcl_sync::AutoSync;
 use ts_rs::{Config, ExportError, TS};
@@ -36,11 +39,11 @@ use crate::commands::p2p::{LanWorldList, P2pHostArgs, P2pInfo, P2pJoinArgs, P2pS
 use crate::commands::resources::{
     DetectedPack, ResourceSources, ResourceTargetList, ResourceUpdateList, ResourceVersionList,
     ResourceWorldList, ResourcesDirArgs, ResourcesImportArgs, ResourcesInstallArgs,
-    ResourcesModpackExportArgs, ResourcesModpackInspectArgs, ResourcesModpackInstallArgs,
-    ResourcesModpackSearchArgs, ResourcesModpackVersionsArgs, ResourcesOpenPageArgs,
-    ResourcesPackDetectArgs, ResourcesRemoveArgs, ResourcesSearchAnyArgs, ResourcesSearchArgs,
-    ResourcesSetEnabledArgs, ResourcesSetEnabledResult, ResourcesTargetsArgs, ResourcesUpdateArgs,
-    ResourcesVersionsArgs, ResourcesWorldsArgs,
+    ResourcesModpackExportArgs, ResourcesModpackFiltersArgs, ResourcesModpackInspectArgs,
+    ResourcesModpackInstallArgs, ResourcesModpackSearchArgs, ResourcesModpackVersionsArgs,
+    ResourcesOpenPageArgs, ResourcesPackDetectArgs, ResourcesRemoveArgs, ResourcesSearchAnyArgs,
+    ResourcesSearchArgs, ResourcesSetEnabledArgs, ResourcesSetEnabledResult, ResourcesTargetsArgs,
+    ResourcesUpdateArgs, ResourcesVersionsArgs, ResourcesWorldsArgs,
 };
 use crate::commands::sakura::{
     SakuraKeyArgs, SakuraNodeList, SakuraPing, SakuraPingArgs, SakuraStatus, SakuraTunnelArgs,
@@ -136,6 +139,7 @@ fn export_all(dir: &Path) -> Result<(), ExportError> {
     InstallPlan::export_all(&cfg)?;
     InstalledList::export_all(&cfg)?;
     ResourceImportResult::export_all(&cfg)?;
+    ModpackFilterOptions::export_all(&cfg)?;
     ModpackInfo::export_all(&cfg)?;
     ResourcePage::export_all(&cfg)?;
     ResourceSources::export_all(&cfg)?;
@@ -146,6 +150,7 @@ fn export_all(dir: &Path) -> Result<(), ExportError> {
     ResourcesDirArgs::export_all(&cfg)?;
     ResourcesImportArgs::export_all(&cfg)?;
     ResourcesInstallArgs::export_all(&cfg)?;
+    ResourcesModpackFiltersArgs::export_all(&cfg)?;
     ResourcesModpackInspectArgs::export_all(&cfg)?;
     ResourcesPackDetectArgs::export_all(&cfg)?;
     DetectedPack::export_all(&cfg)?;

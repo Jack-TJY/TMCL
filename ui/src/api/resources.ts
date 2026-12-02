@@ -2,6 +2,7 @@
 import type { DetectedPack } from "../bindings/DetectedPack";
 import type { InstallPlan } from "../bindings/InstallPlan";
 import type { InstalledList } from "../bindings/InstalledList";
+import type { ModpackFilterOptions } from "../bindings/ModpackFilterOptions";
 import type { ModpackInfo } from "../bindings/ModpackInfo";
 import type { PackKind } from "../bindings/PackKind";
 import type { ResourceImportResult } from "../bindings/ResourceImportResult";
@@ -12,6 +13,7 @@ import type { ResourcesDirArgs } from "../bindings/ResourcesDirArgs";
 import type { ResourcesImportArgs } from "../bindings/ResourcesImportArgs";
 import type { ResourcesInstallArgs } from "../bindings/ResourcesInstallArgs";
 import type { ResourcesModpackExportArgs } from "../bindings/ResourcesModpackExportArgs";
+import type { ResourcesModpackFiltersArgs } from "../bindings/ResourcesModpackFiltersArgs";
 import type { ResourcesModpackInspectArgs } from "../bindings/ResourcesModpackInspectArgs";
 import type { ResourcesModpackInstallArgs } from "../bindings/ResourcesModpackInstallArgs";
 import type { ResourcesModpackSearchArgs } from "../bindings/ResourcesModpackSearchArgs";
@@ -44,15 +46,30 @@ export const RESOURCES_TASK_KINDS = {
 export type {
   InstallPlan,
   InstalledList,
+  ModpackFilterOptions,
   ModpackInfo,
   ResourceImportResult,
   ResourcePage,
   ResourceUpdate,
   ResourceVersion,
+  ResourcesModpackFiltersArgs,
+  ResourcesModpackSearchArgs,
+  ResourcesModpackVersionsArgs,
 };
+export type { CurseforgeModpackFilter } from "../bindings/CurseforgeModpackFilter";
 export type { ManualDownload } from "../bindings/ManualDownload";
+export type { ModpackArchiveFilter } from "../bindings/ModpackArchiveFilter";
+export type { ModpackCategoryOption } from "../bindings/ModpackCategoryOption";
+export type { ModpackGameVersionOption } from "../bindings/ModpackGameVersionOption";
+export type { ModpackLicenseOption } from "../bindings/ModpackLicenseOption";
+export type { ModpackLoaderOption } from "../bindings/ModpackLoaderOption";
+export type { ModpackSort } from "../bindings/ModpackSort";
+export type { ModpackSortOption } from "../bindings/ModpackSortOption";
 export type { ModpackSource } from "../bindings/ModpackSource";
+export type { ModpackVersionTypeOption } from "../bindings/ModpackVersionTypeOption";
+export type { ModrinthModpackFilter } from "../bindings/ModrinthModpackFilter";
 export type { PackKind } from "../bindings/PackKind";
+export type { SortOrder } from "../bindings/SortOrder";
 export type { Conflict } from "../bindings/Conflict";
 export type { InstalledResource } from "../bindings/InstalledResource";
 export type { PlannedFile } from "../bindings/PlannedFile";
@@ -150,6 +167,13 @@ export function resourcesSources(): Promise<ResourceSources> {
 /** 在系统浏览器中打开 CurseForge 网页（手动下载禁止第三方分发的文件）。 */
 export function resourcesOpenPage(args: ResourcesOpenPageArgs): Promise<void> {
   return invoke<void>("resources_open_page", { args });
+}
+
+/** 获取指定平台的整合包原生排序选项与筛选项元数据（默认 Modrinth）。 */
+export function resourcesModpackFilters(
+  args: ResourcesModpackFiltersArgs = {},
+): Promise<ModpackFilterOptions> {
+  return invoke<ModpackFilterOptions>("resources_modpack_filters", { args });
 }
 
 /** 在 Modrinth 或 CurseForge 搜索整合包。 */

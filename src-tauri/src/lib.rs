@@ -78,6 +78,7 @@ fn handlers<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static 
         commands::resources::resources_install_plan,
         commands::resources::resources_installed,
         commands::resources::resources_modpack_export,
+        commands::resources::resources_modpack_filters,
         commands::resources::resources_modpack_inspect,
         commands::resources::resources_modpack_install,
         commands::resources::resources_modpack_search,
@@ -1721,6 +1722,9 @@ fov:0.0
         let body = json!({ "args": { "platform": "curseforge", "query": "pack" } });
         let err = invoke(&webview, "resources_modpack_search", body).unwrap_err();
         assert_eq!(err["code"], "RESOURCES_CURSEFORGE_DISABLED");
+        let body = json!({ "args": { "platform": "curseforge" } });
+        let err = invoke(&webview, "resources_modpack_filters", body).unwrap_err();
+        assert_eq!(err["code"], "RESOURCES_CURSEFORGE_DISABLED");
         let body = json!({ "args": { "source":
             { "kind": "curseforge", "project_id": 925200, "file_id": 77 } } });
         let finished = run_task(&webview, &finished_rx, "resources_modpack_install", body);
@@ -1729,6 +1733,191 @@ fov:0.0
             finished.error.unwrap().code,
             ErrorCode::ResourcesCurseforgeDisabled
         );
+    }
+
+    #[test]
+    fn resources_modpack_filters_and_native_search_over_ipc() {
+        let dir = tempfile::tempdir().unwrap();
+        let server =
+            tauri::async_runtime::block_on(TestServer::start(Vec::<(String, Vec<u8>)>::new()));
+        let cf_hit = json!({ "id": 925200, "gameId": 432, "name": "ATM10", "slug": "atm-10",
+            "classId": 4471, "summary": "s", "downloadCount": 50.0, "authors": [{ "id": 7, "name": "a" }],
+            "latestFilesIndexes": [{ "gameVersion": "1.21.1", "fileId": 77, "modLoader": 6 }] });
+        let cf_file = json!({ "id": 77, "modId": 925200, "displayName": "ATM10 1.0",
+            "fileName": "ATM10-1.0.zip", "releaseType": 1, "fileLength": 3,
+            "gameVersions": ["1.21.1", "NeoForge"], "fileDate": "2024-01-01T00:00:00Z" });
+        for (path, body) in [
+            (
+                "/v2/tag/game_version".to_owned(),
+                json!([{ "version": "1.21.1", "version_type": "release", "date": "2024-08-08T00:00:00Z", "major": true }]),
+            ),
+            (
+                "/v2/tag/loader".to_owned(),
+                json!([{ "name": "fabric", "supported_project_types": ["mod", "modpack"] }]),
+            ),
+            (
+                "/v2/tag/category".to_owned(),
+                json!([{ "name": "quests", "project_type": "modpack", "header": "categories" }]),
+            ),
+            (
+                "/v2/tag/license".to_owned(),
+                json!([{ "short": "MIT", "name": "MIT License" }]),
+            ),
+            (
+                modrinth_target(
+                    "/v2/search",
+                    &[
+                        ("query", "fo"),
+                        (
+                            "facets",
+                            r#"[["project_type:modpack"],["versions:1.21.1"],["categories:fabric"],["categories:quests"],["environment:client_only"],["open_source:true"],["license:MIT"],["disclosure_types!=archived"]]"#,
+                        ),
+                        ("index", "updated"),
+                        ("limit", "20"),
+                    ],
+                ),
+                json!({ "hits": [], "offset": 0, "limit": 20, "total_hits": 0 }),
+            ),
+            (
+                modrinth_target("/v1/categories", &[("gameId", "432"), ("classId", "4471")]),
+                json!({ "data": [{ "id": 4472, "name": "Tech", "slug": "tech", "classId": 4471 }] }),
+            ),
+            (
+                "/v1/games/432/version-types".to_owned(),
+                json!({ "data": [{ "id": 77784, "gameId": 432, "name": "Minecraft 1.21", "slug": "minecraft-1-21", "isSyncable": true, "status": 1 }] }),
+            ),
+            (
+                "/v1/games/432/versions".to_owned(),
+                json!({ "data": [{ "type": 77784, "versions": ["1.21.1"] }] }),
+            ),
+            (
+                modrinth_target(
+                    "/v1/mods/search",
+                    &[
+                        ("gameId", "432"),
+                        ("classId", "4471"),
+                        ("gameVersion", "1.21.1"),
+                        ("modLoaderType", "6"),
+                        ("categoryId", "4472"),
+                        ("sortField", "4"),
+                        ("sortOrder", "asc"),
+                        ("pageSize", "20"),
+                    ],
+                ),
+                json!({ "data": [cf_hit], "pagination": { "index": 0, "pageSize": 20, "resultCount": 1, "totalCount": 1 } }),
+            ),
+            ("/v1/mods/925200".to_owned(), json!({ "data": cf_hit })),
+            (
+                modrinth_target(
+                    "/v1/mods/925200/files",
+                    &[
+                        ("gameVersion", "1.21.1"),
+                        ("modLoaderType", "6"),
+                        ("pageSize", "50"),
+                    ],
+                ),
+                json!({ "data": [cf_file], "pagination": { "index": 0, "pageSize": 50, "resultCount": 1, "totalCount": 1 } }),
+            ),
+        ] {
+            server.route(path, body.to_string().into_bytes());
+        }
+
+        let mut state = AppState::with_data(Ok(DataPaths::at(dir.path().join("data"))));
+        let http = tmcl_net::HttpClient::new().unwrap();
+        state.modrinth =
+            tmcl_resources::modrinth::ModrinthClient::with_base(&http, &server.url("/v2"));
+        state.curseforge = Some(
+            tmcl_resources::curseforge::CurseForgeClient::with_base(
+                &http,
+                &server.url("/v1"),
+                "test-api-key",
+            )
+            .unwrap(),
+        );
+        let (_app, webview) = mock_app_with(state);
+
+        let mr_opts = invoke(&webview, "resources_modpack_filters", json!({})).unwrap();
+        assert_eq!(mr_opts["platform"], "modrinth");
+        assert_eq!(mr_opts["loaders"][0]["id"], "fabric");
+        assert_eq!(mr_opts["categories"][0]["id"], "quests");
+
+        let cf_opts = invoke(
+            &webview,
+            "resources_modpack_filters",
+            json!({ "args": { "platform": "curseforge" } }),
+        )
+        .unwrap();
+        assert_eq!(cf_opts["platform"], "curseforge");
+        assert_eq!(cf_opts["sorts"].as_array().unwrap().len(), 10);
+        assert_eq!(cf_opts["categories"][0]["id"], "4472");
+
+        let mr_page = invoke(
+            &webview,
+            "resources_modpack_search",
+            json!({
+                "args": {
+                    "query": "fo",
+                    "game_versions": ["1.21.1"],
+                    "loaders": ["fabric"],
+                    "categories": ["quests"],
+                    "sort": "updated",
+                    "modrinth": {
+                        "environments": ["client_only"],
+                        "open_source": true,
+                        "licenses": ["MIT"],
+                        "archived": "exclude"
+                    }
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(mr_page["total_hits"], 0);
+
+        let cf_page = invoke(
+            &webview,
+            "resources_modpack_search",
+            json!({
+                "args": {
+                    "platform": "curseforge",
+                    "game_versions": ["1.21.1"],
+                    "loaders": ["neoforge"],
+                    "sort": "name",
+                    "sort_order": "asc",
+                    "curseforge": { "category_ids": [4472] }
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(cf_page["hits"][0]["project_id"], "925200");
+
+        let exact_page = invoke(
+            &webview,
+            "resources_modpack_search",
+            json!({
+                "args": {
+                    "platform": "curseforge",
+                    "curseforge": { "project_id": 925200 }
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(exact_page["hits"][0]["project_id"], "925200");
+
+        let vers = invoke(
+            &webview,
+            "resources_modpack_versions",
+            json!({
+                "args": {
+                    "platform": "curseforge",
+                    "project_id": "925200",
+                    "game_version": "1.21.1",
+                    "loader": "neoforge"
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(vers["versions"][0]["id"], "77");
+        assert_eq!(vers["versions"][0]["channel"], "release");
     }
 
     #[test]
