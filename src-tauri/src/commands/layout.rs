@@ -81,7 +81,7 @@ pub async fn layout_save(state: State<'_, AppState>, args: LayoutSaveArgs) -> Re
     save_layout(state.data()?, &args.widgets)
 }
 
-fn load_layout(path: &Path) -> AppResult<LayoutSnapshot> {
+pub(crate) fn load_layout(path: &Path) -> AppResult<LayoutSnapshot> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == ErrorKind::NotFound => {
@@ -135,14 +135,14 @@ fn parse_items(bytes: &[u8]) -> Option<Vec<Value>> {
     }
 }
 
-fn save_layout(paths: &DataPaths, widgets: &[WidgetPlacement]) -> AppResult<()> {
+pub(crate) fn save_layout(paths: &DataPaths, widgets: &[WidgetPlacement]) -> AppResult<()> {
     let doc = json!({ "schema": LAYOUT_SCHEMA, "widgets": widgets });
     let bytes = serde_json::to_vec_pretty(&doc).map_err(AppError::from)?;
     let path = paths.ui_layout_file();
     write_atomic(&path, &bytes).map_err(|e| e.with_param("path", path.display()))
 }
 
-fn validate_layout(widgets: &[WidgetPlacement]) -> AppResult<()> {
+pub(crate) fn validate_layout(widgets: &[WidgetPlacement]) -> AppResult<()> {
     let mut seen = HashSet::new();
     let valid = widgets.len() <= MAX_WIDGETS
         && widgets

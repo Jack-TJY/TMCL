@@ -55,5 +55,15 @@
     "label": "恢复默认",
     "description": "背景与透明度恢复为默认设置",
     "action": "恢复默认"
+  },
+  "preset": {
+    "label": "外观方案",
+    "description": "导入或导出包含主题、强调色、背景、透明度与主页布局的 .tmcltheme 文件",
+    "filter": "TMCL 外观方案",
+    "import": "导入方案…",
+    "export": "导出方案…",
+    "exported": "外观方案已导出",
+    "imported": "外观方案已导入",
+    "importedWithLayout": "外观方案与主页布局已导入"
   }
 }

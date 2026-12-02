@@ -7,6 +7,7 @@ import {
   Blur24Regular,
   BrightnessHigh24Regular,
   CircleHalfFill24Regular,
+  Color24Regular,
   ColorBackground24Regular,
   Image24Regular,
   Layer24Regular,
@@ -15,15 +16,21 @@ import {
   WindowNew24Regular,
 } from "@vicons/fluent";
 import { NButton, NColorPicker, NSelect, NSlider, useMessage } from "naive-ui";
-import { computed, onBeforeUnmount } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { appearanceImportBackground, BACKGROUND_EXTENSIONS } from "../../../api/appearance";
-import { pickFile } from "../../../api/dialog";
+import {
+  appearanceExportTheme,
+  appearanceImportBackground,
+  appearanceImportTheme,
+  BACKGROUND_EXTENSIONS,
+} from "../../../api/appearance";
+import { pickFile, pickThemeFile, pickThemeSavePath } from "../../../api/dialog";
 import { toAppError } from "../../../api/invoke";
 import type { BackgroundConfig } from "../../../bindings/BackgroundConfig";
 import type { BackgroundFit } from "../../../bindings/BackgroundFit";
 import type { WindowMaterial } from "../../../bindings/WindowMaterial";
 import { formatError } from "../../../i18n";
+import { useLayoutStore } from "../../../stores/layout";
 import { useSettingsStore, type Settings } from "../../../stores/settings";
 import {
   backgroundSource,
@@ -33,6 +40,7 @@ import {
 } from "../../../theme/background";
 import { isHexColor } from "../../../theme/fluent";
 import { materialSelectable } from "../../../theme/material";
+import { applyImportedTheme, themeFileName, withThemeExtension } from "../../../theme/preset";
 import SettingRow from "../SettingRow.vue";
 
 const SOURCES: BackgroundSource[] = ["default", "color", "image", "material"];
@@ -43,6 +51,10 @@ const SAVE_DELAY_MS = 300;
 const { t } = useI18n();
 const message = useMessage();
 const store = useSettingsStore();
+const layout = useLayoutStore();
+
+const exportingTheme = ref(false);
+const importingTheme = ref(false);
 
 const background = computed(() => store.settings.appearance.background);
 const materialSupported = computed(() => store.materialKind !== "none");
@@ -149,6 +161,52 @@ function reset() {
     s.appearance.material_opacity = 0;
     s.appearance.background = { ...DEFAULT_BACKGROUND, image: s.appearance.background.image };
   });
+}
+
+/** 导出当前外观方案为 `.tmcltheme`。 */
+async function exportTheme() {
+  try {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      await store.update(() => undefined);
+    }
+    const dest = await pickThemeSavePath(t("appearance.preset.filter"), themeFileName());
+    if (!dest) return;
+    exportingTheme.value = true;
+    await appearanceExportTheme({ dest: withThemeExtension(dest) });
+    message.success(t("appearance.preset.exported"));
+  } catch (err) {
+    showError(err);
+  } finally {
+    exportingTheme.value = false;
+  }
+}
+
+/** 从 `.tmcltheme` 导入外观方案，实时刷新主题、背景与主页布局。 */
+async function importTheme() {
+  try {
+    const path = await pickThemeFile(t("appearance.preset.filter"));
+    if (!path) return;
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    importingTheme.value = true;
+    const imported = await appearanceImportTheme({ path });
+    await applyImportedTheme(imported, store, layout);
+    message.success(
+      t(
+        imported.layout_updated
+          ? "appearance.preset.importedWithLayout"
+          : "appearance.preset.imported",
+      ),
+    );
+  } catch (err) {
+    showError(err);
+  } finally {
+    importingTheme.value = false;
+  }
 }
 
 const percent = (value: number) => `${value}%`;
@@ -283,6 +341,18 @@ const sliders = computed(() => {
       @update:value="(v: number) => preview(slider.key, v)"
     />
     <span class="slider-value">{{ slider.format(slider.value) }}</span>
+  </SettingRow>
+  <SettingRow
+    :icon="Color24Regular"
+    :title="t('appearance.preset.label')"
+    :description="t('appearance.preset.description')"
+  >
+    <NButton :loading="importingTheme" :disabled="exportingTheme" @click="importTheme">
+      {{ t("appearance.preset.import") }}
+    </NButton>
+    <NButton :loading="exportingTheme" :disabled="importingTheme" @click="exportTheme">
+      {{ t("appearance.preset.export") }}
+    </NButton>
   </SettingRow>
   <SettingRow
     :icon="ArrowReset24Regular"

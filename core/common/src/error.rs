@@ -21,6 +21,8 @@ pub enum ErrorCode {
     AppearanceImageMissing,
     /// 背景图片不是 png/jpg/webp，或超过大小上限。
     AppearanceImageUnsupported,
+    /// 外观方案文件无效或版本不受支持。
+    AppearanceThemeInvalid,
     /// 找不到该账号（已被删除或 ID 无效）。
     AuthAccountNotFound,
     /// 地址不是有效的 Yggdrasil 皮肤站（无法解析或元数据缺少 `meta`、`skinDomains`）。
@@ -205,6 +207,7 @@ impl ErrorCode {
         match self {
             Self::AppearanceImageMissing => "APPEARANCE_IMAGE_MISSING",
             Self::AppearanceImageUnsupported => "APPEARANCE_IMAGE_UNSUPPORTED",
+            Self::AppearanceThemeInvalid => "APPEARANCE_THEME_INVALID",
             Self::AuthAccountNotFound => "AUTH_ACCOUNT_NOT_FOUND",
             Self::AuthAuthlibServerInvalid => "AUTH_AUTHLIB_SERVER_INVALID",
             Self::AuthMcAppNotApproved => "AUTH_MC_APP_NOT_APPROVED",
@@ -378,6 +381,7 @@ mod tests {
         for code in [
             ErrorCode::AppearanceImageMissing,
             ErrorCode::AppearanceImageUnsupported,
+            ErrorCode::AppearanceThemeInvalid,
             ErrorCode::AuthAccountNotFound,
             ErrorCode::AuthAuthlibServerInvalid,
             ErrorCode::AuthMcAppNotApproved,

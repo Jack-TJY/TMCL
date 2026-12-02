@@ -5,8 +5,28 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: tauriInvoke }));
 
 import type { Composer } from "vue-i18n";
 import { currentLocale, formatError, i18n, initLocale, resolveLocale, setLocale } from "./i18n";
+import {
+  FALLBACK_LOCALE,
+  isLocale,
+  loadLocaleMessages,
+  LOCALE_NAMES,
+  SUPPORTED_LOCALES,
+} from "./locales";
 
 const composer = i18n.global as unknown as Composer;
+
+describe("locales registry", () => {
+  it("registers display names and loads module messages for every locale", () => {
+    expect(isLocale(FALLBACK_LOCALE)).toBe(true);
+    expect(isLocale("unknown-XX")).toBe(false);
+    const messages = loadLocaleMessages();
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(LOCALE_NAMES[locale].trim().length).toBeGreaterThan(0);
+      expect(Object.keys(messages[locale])).toContain("common");
+      expect(Object.keys(messages[locale])).toContain("errors");
+    }
+  });
+});
 
 describe("resolveLocale", () => {
   it("matches exact tags case-insensitively", () => {

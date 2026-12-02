@@ -11,6 +11,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `APPEARANCE_IMAGE_MISSING` | app | 背景图片已被删除或无法读取 | `image` | 背景图片 {image} 不存在，已改用默认背景 | Background image {image} not found, using the default background |
 | `APPEARANCE_IMAGE_UNSUPPORTED` | app | 背景图片不是 png/jpg/webp，或超过大小上限 | `max_mb` | 只支持不超过 {max_mb} MB 的 PNG、JPG、WebP 图片 | Only PNG, JPG and WebP images up to {max_mb} MB are supported |
+| `APPEARANCE_THEME_INVALID` | app | 外观方案文件不是有效的 `.tmcltheme`（不是 zip、缺少或损坏 `theme.json`、版本不受支持，或颜色、透明度、背景图、布局不合法） | — | 外观方案文件已损坏或格式不受支持 | Not a valid or supported TMCL appearance theme |
 | `AUTH_ACCOUNT_NOT_FOUND` | auth | 找不到该账号（已被删除或 ID 无效） | `id` | 找不到该账号，请刷新账号列表 | Account not found, please refresh the account list |
 | `AUTH_AUTHLIB_SERVER_INVALID` | auth | 地址不是有效的 Yggdrasil 皮肤站（无法解析或元数据缺少 `meta`、`skinDomains`） | `url` | {url} 不是支持外置登录的皮肤站 | {url} is not a skin site that supports external sign-in |
 | `AUTH_MC_APP_NOT_APPROVED` | auth | Minecraft 服务拒绝本启动器的 Azure 应用（`login_with_xbox` 返回 403，应用未获 Mojang 批准或批准被撤销） | — | Minecraft 服务暂未允许本启动器登录，请先使用离线账号或稍后再试 | Minecraft services have not approved this launcher yet. Use an offline account or try again later |
