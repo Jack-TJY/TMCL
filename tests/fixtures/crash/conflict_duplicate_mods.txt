@@ -1,0 +1,7 @@
+---- Minecraft Crash Report ----
+Time: 2026-10-22 15:25:00
+Description: Mod loading error has occurred
+net.minecraftforge.fml.loading.EarlyLoadingException: Duplicate mods found
+	Mod ID: 'jei' from mod files: jei-1.20.1-forge-15.2.0.jar, jei-1.20.1-forge-15.3.0.jar
+-- System Details --
+	Minecraft Version: 1.20.1

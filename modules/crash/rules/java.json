@@ -1,0 +1,9 @@
+{"schema": 1, "rules": [
+  {"id": "java.unsupported_class_version", "category": "java_version", "priority": 95,
+   "all": [{"contains": "UnsupportedClassVersionError"}, {"regex": "UnsupportedClassVersionError: (?P<class>[^\\s:]+) has been compiled by a more recent version of the Java Runtime \\(class file version (?P<required_class_major>\\d+)\\.\\d+\\)"}],
+   "extract": ["recognizes class file versions up to (?P<max_supported_class_major>\\d+)\\.\\d+"]},
+  {"id": "java.legacy_forge_appclassloader", "category": "java_version", "priority": 94,
+   "all": [{"contains": "ClassCastException"}, {"regex": "jdk\\.internal\\.loader\\.ClassLoaders\\$AppClassLoader cannot be cast to (?:class )?java\\.net\\.URLClassLoader"}],
+   "extract": ["Java is [^\\r\\n]*version (?P<current_java>[0-9._+-]+)", "Java Version:\\s*(?P<current_java>[^,\\r\\n]+)"],
+   "defaults": {"required_java": "8"}}
+]}

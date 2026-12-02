@@ -1,0 +1,12 @@
+{"schema": 1, "rules": [
+  {"id": "dep.fabric_missing", "category": "missing_dependency", "priority": 88,
+   "any": [{"contains": "Mod resolution encountered an incompatible mod set"}, {"contains": "Mod resolution failed"}],
+   "all": [{"regex": "Mod '(?P<mod>[^']+)' \\((?P<mod_id>[^)]+)\\) [^\\r\\n]*requires (?:version (?P<required_version>.+?) of )?(?P<dependency>[A-Za-z0-9_.-]+), which is missing"}]},
+  {"id": "dep.forge_missing", "category": "missing_dependency", "priority": 88,
+   "all": [{"contains": "Missing or unsupported mandatory dependencies"}, {"regex": "Mod ID: '(?P<dependency>[^']+)', Requested by: '(?P<mod>[^']+)', Expected range: '(?P<required_version>[^']+)', Actual version: '(?P<actual_version>[^']+)'"}]},
+  {"id": "loader.language_provider_mismatch", "category": "loader_mismatch", "priority": 87,
+   "all": [{"regex": "Mod File (?P<mod_file>[^\\s]+) needs language provider (?P<provider>[A-Za-z0-9_.-]+):(?P<required_version>[^\\s]+) or above to load"}]},
+  {"id": "dep.fabric_api_class_missing", "category": "missing_dependency", "priority": 84,
+   "all": [{"regex": "java\\.lang\\.NoClassDefFoundError: net/fabricmc/fabric/api/(?P<missing_class>[^\\s:;]+)"}],
+   "defaults": {"dependency": "fabric-api"}}
+]}

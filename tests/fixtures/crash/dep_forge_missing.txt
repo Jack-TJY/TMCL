@@ -1,0 +1,9 @@
+---- Minecraft Crash Report ----
+Time: 2026-10-22 15:05:19
+Description: Mod loading error has occurred
+java.lang.Exception: Mod Loading has failed
+	Failure message: Missing or unsupported mandatory dependencies:
+		Mod ID: 'geckolib', Requested by: 'examplemod', Expected range: '[4.4,)', Actual version: '[MISSING]'
+-- System Details --
+	Minecraft Version: 1.20.1
+	Java Version: 17.0.8, Microsoft

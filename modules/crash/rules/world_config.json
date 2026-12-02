@@ -1,0 +1,4 @@
+{"schema": 1, "rules": [
+  {"id": "config.corrupted_mod_config", "category": "corrupted_config_or_world", "priority": 85,
+   "all": [{"contains": "ConfigLoadingException"}, {"regex": "Failed loading config file (?P<config_file>[^\\s]+) of type (?P<config_type>\\S+) for modid (?P<mod_id>[^\\s\\r\\n]+)"}]}
+]}

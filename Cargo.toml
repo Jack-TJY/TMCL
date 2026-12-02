@@ -9,6 +9,7 @@ members = [
     "core/launch",
     "core/loader",
     "core/net",
+    "modules/crash",
     "modules/net-p2p",
     "modules/net-sakura",
     "modules/resources",

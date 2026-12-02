@@ -1,0 +1,10 @@
+{"schema": 1, "rules": [
+  {"id": "conflict.duplicate_mods", "category": "mod_conflict", "priority": 89,
+   "any": [{"contains": "DuplicateModsFoundException"}, {"contains": "Duplicate mods found"}],
+   "extract": ["Mod ID: '(?P<mod_id>[^']+)' from mod files: (?P<files>[^\\r\\n]+)"]},
+  {"id": "conflict.fabric_incompatible", "category": "mod_conflict", "priority": 86,
+   "all": [{"regex": "Mod '(?P<mod_a>[^']+)' \\((?P<mod_a_id>[^)]+)\\) [^\\r\\n]*(?:is incompatible with|breaks) [^\\r\\n]*'(?P<mod_b>[^']+)' \\((?P<mod_b_id>[^)]+)\\)"}]},
+  {"id": "conflict.mixin_apply_failed", "category": "mod_conflict", "priority": 82,
+   "any": [{"contains": "MixinApplyError"}, {"contains": "MixinTransformerError"}, {"contains": "InjectionError"}],
+   "extract": ["from mod (?P<mod>[A-Za-z0-9_.-]+)", "(?P<mixin_config>[A-Za-z0-9_.-]+\\.mixins?\\.json):(?P<mixin>[A-Za-z0-9_$.]+)"]}
+]}

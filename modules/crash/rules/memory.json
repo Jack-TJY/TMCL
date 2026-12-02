@@ -1,0 +1,12 @@
+{"schema": 1, "rules": [
+  {"id": "memory.native_allocation", "category": "out_of_memory", "priority": 92,
+   "any": [{"contains": "There is insufficient memory for the Java Runtime Environment to continue"}, {"regex": "Native memory allocation \\((?P<allocator>malloc|mmap|map)\\) failed to allocate (?P<bytes>\\d+) bytes"}],
+   "extract": ["Native memory allocation \\((?P<allocator>malloc|mmap|map)\\) failed to allocate (?P<bytes>\\d+) bytes"]},
+  {"id": "memory.heap_space", "category": "out_of_memory", "priority": 90,
+   "any": [{"contains": "java.lang.OutOfMemoryError: Java heap space"}, {"contains": "java.lang.OutOfMemoryError: GC overhead limit exceeded"}],
+   "extract": ["-Xmx(?P<max_heap>[0-9]+[kKmMgG])"]},
+  {"id": "memory.metaspace", "category": "out_of_memory", "priority": 90,
+   "any": [{"contains": "java.lang.OutOfMemoryError: Metaspace"}, {"contains": "java.lang.OutOfMemoryError: Compressed class space"}]},
+  {"id": "memory.direct_buffer", "category": "out_of_memory", "priority": 90,
+   "all": [{"contains": "java.lang.OutOfMemoryError: Direct buffer memory"}]}
+]}
