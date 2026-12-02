@@ -1,0 +1,7 @@
+---- Minecraft Crash Report ----
+Time: 2026-10-22 15:12:30
+Description: Mod loading error has occurred
+net.minecraftforge.fml.ModLoadingException: Mod File samplemod-1.21.jar needs language provider javafml:51 or above to load
+-- System Details --
+	Minecraft Version: 1.20.1
+	Java Version: 17.0.8, Microsoft

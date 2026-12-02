@@ -1,0 +1,8 @@
+---- Minecraft Crash Report ----
+Time: 2026-10-22 15:40:00
+Description: Rendering overlay
+net.minecraftforge.fml.config.ConfigFileTypeHandler$ConfigLoadingException: Failed loading config file flywheel-client.toml of type CLIENT for modid flywheel
+-- System Details --
+	Minecraft Version: 1.20.1
+	Mod List:
+		flywheel-forge-1.20.1-0.6.10.jar |Flywheel |flywheel |0.6.10 |COMMON_SETUP

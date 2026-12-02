@@ -1,0 +1,5 @@
+# A fatal error has been detected by the Java Runtime Environment:
+#  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x00007ff9a1234560, pid=9876, tid=5432
+JRE version: OpenJDK Runtime Environment Microsoft-8035246 (17.0.8+7)
+# C  [atio6axx.dll+0x192a60]
+OS: Windows 11 , 64 bit Build 22631

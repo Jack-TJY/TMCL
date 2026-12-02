@@ -1,0 +1,8 @@
+{"schema": 1, "rules": [
+  {"id": "graphics.driver_access_violation", "category": "graphics_driver", "priority": 93,
+   "all": [{"contains": "EXCEPTION_ACCESS_VIOLATION"}, {"regex": "(?i)\\[(?P<driver_dll>(?:atio6axx|atig6pxx|amdxc64|nvoglv64|nvoglv32|ig[0-9a-z]*icd(?:64|32)|xelpgicd64)\\.dll)\\+(?P<offset>0x[0-9a-f]+)\\]"}]},
+  {"id": "opengl.glfw_driver_unsupported", "category": "opengl_error", "priority": 91,
+   "all": [{"regex": "GLFW error (?P<glfw_code>65542):\\s*(?P<reason>[^\\r\\n]+)"}]},
+  {"id": "opengl.glfw_context_unavailable", "category": "opengl_error", "priority": 91,
+   "all": [{"regex": "GLFW error (?P<glfw_code>65543):\\s*(?P<reason>[^\\r\\n]+)"}]}
+]}
