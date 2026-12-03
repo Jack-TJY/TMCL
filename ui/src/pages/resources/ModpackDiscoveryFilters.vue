@@ -59,6 +59,7 @@ function defaults() {
   };
 }
 const form = ref(defaults());
+const slug = ref("");
 const selectedSort = computed(() => {
   const sorts = metadata.value?.sorts ?? [];
   return sorts.find((sort) => sort.value === form.value.sort) ?? sorts[0];
@@ -154,6 +155,7 @@ function applyProjectIds() {
 function reset() {
   form.value = defaults();
   projectIds.value = [];
+  slug.value = "";
 }
 
 const args = computed(() => {
@@ -176,7 +178,7 @@ const args = computed(() => {
   } else {
     const filters: CurseforgeModpackFilter = {};
     if (f.versionGroup !== null) filters.game_version_type_id = f.versionGroup;
-    if (f.slug.trim()) filters.slug = f.slug.trim();
+    if (slug.value) filters.slug = slug.value;
     if (f.author !== null) filters.author_id = f.author;
     if (f.primaryAuthor !== null) filters.primary_author_id = f.primaryAuthor;
     if (projectIds.value.length) filters.project_ids = projectIds.value;
@@ -290,11 +292,12 @@ watch(
               <label>
                 <span>{{ label("slug") }}</span>
                 <NInput
-                  :value="form.slug"
+                  v-model:value="form.slug"
                   clearable
                   placeholder="all-the-mods-10"
                   :input-props="{ 'aria-label': label('slug') }"
-                  @change="form.slug = $event"
+                  @change="slug = $event.trim()"
+                  @keydown.enter="slug = form.slug.trim()"
                 />
               </label>
               <label v-for="key in ['author', 'primaryAuthor'] as const" :key="key">
@@ -319,6 +322,7 @@ watch(
                   :status="projectIdDraft === null ? 'error' : undefined"
                   :input-props="{ 'aria-label': label('projectIds') }"
                   @change="applyProjectIds"
+                  @keydown.enter="applyProjectIds"
                 />
                 <span v-if="projectIdDraft === null" class="invalid" role="alert">{{
                   label("invalidIds")
