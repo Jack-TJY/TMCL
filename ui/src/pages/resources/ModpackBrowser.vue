@@ -13,6 +13,7 @@ import {
   NInput,
   NList,
   NListItem,
+  NPagination,
   NSelect,
   NSpin,
   NTab,
@@ -35,6 +36,7 @@ import {
   type ModpackInfo,
   type ModpackSource,
   type ResourceHit,
+  type ResourcesModpackSearchArgs,
   type ResourceVersion,
 } from "../../api/resources";
 import type { AppError } from "../../bindings/AppError";
@@ -42,6 +44,7 @@ import type { TaskId } from "../../bindings/TaskId";
 import { formatError } from "../../i18n";
 import { useTasksStore } from "../../stores/tasks";
 import ChannelTag from "./ChannelTag.vue";
+import ModpackDiscoveryFilters from "./ModpackDiscoveryFilters.vue";
 import ResourceIcon from "./ResourceIcon.vue";
 import { defaultVersion, formatCount, formatSize } from "./resources";
 
@@ -72,6 +75,10 @@ resourcesSources()
 
 // Modrinth / CurseForge 搜索
 const query = ref("");
+const pageSize = 20;
+const page = ref(1);
+const total = ref<number | null>(null);
+const filters = ref<Partial<ResourcesModpackSearchArgs>>({});
 const hits = ref<ResourceHit[]>([]);
 const searching = ref(false);
 const searchError = ref<AppError | null>(null);
@@ -79,6 +86,7 @@ const selected = ref<ResourceHit | null>(null);
 const versions = ref<ResourceVersion[]>([]);
 const versionId = ref<string | null>(null);
 const loadingVersions = ref(false);
+const versionError = ref<AppError | null>(null);
 
 // 本地文件
 const filePath = ref<string | null>(null);
@@ -90,18 +98,33 @@ const platform = computed<Platform>(() =>
   mode.value === "curseforge" ? "curseforge" : "modrinth",
 );
 
+const pageCount = computed(() => {
+  const count = total.value ?? 0;
+  // CurseForge only serves the first 10,000 matching projects.
+  const reachable = platform.value === "curseforge" ? Math.min(count, 10_000) : count;
+  return Math.max(1, Math.ceil(reachable / pageSize));
+});
+
 let searchSeq = 0;
 async function search() {
   const id = ++searchSeq;
   searching.value = true;
   searchError.value = null;
   try {
-    const page = await resourcesModpackSearch({
+    const result = await resourcesModpackSearch({
+      ...filters.value,
       platform: platform.value,
       query: query.value.trim(),
-      limit: 20,
+      limit: pageSize,
+      ...(props.onlineOnly && { offset: (page.value - 1) * pageSize }),
     });
-    if (id === searchSeq) hits.value = page.hits;
+    if (id !== searchSeq) return;
+    total.value = result.total_hits;
+    if (page.value > pageCount.value) {
+      page.value = pageCount.value;
+      return;
+    }
+    hits.value = result.hits;
   } catch (err) {
     if (id === searchSeq) searchError.value = toAppError(err);
   } finally {
@@ -118,23 +141,32 @@ function clearSelection() {
   loadingVersions.value = false;
 }
 
+watch(mode, (_, previousMode) => {
+  filters.value = {};
+  clearSelection();
+  if (previousMode === "file") {
+    filePath.value = null;
+    info.value = null;
+    inspectError.value = null;
+    inspecting.value = false;
+  }
+});
+
+watch([mode, query, filters], () => {
+  page.value = 1;
+  total.value = null;
+});
+
 watch(
-  [mode, query],
-  ([nextMode], [previousMode], onCleanup) => {
-    if (nextMode !== previousMode) {
-      clearSelection();
-      hits.value = [];
-      if (previousMode === "file") {
-        filePath.value = null;
-        info.value = null;
-        inspectError.value = null;
-        inspecting.value = false;
-      }
-    }
+  [mode, query, filters, page],
+  ([nextMode, nextQuery], [previousMode, previousQuery], onCleanup) => {
     if (nextMode === "file") return;
+    hits.value = [];
+    searchError.value = null;
+    searching.value = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (nextMode !== previousMode) void search();
-    else timer = setTimeout(search, 350);
+    if (nextMode === previousMode && nextQuery !== previousQuery) timer = setTimeout(search, 350);
+    else void search();
     onCleanup(() => {
       clearTimeout(timer);
       ++searchSeq;
@@ -161,16 +193,19 @@ async function select(hit: ResourceHit) {
   versions.value = [];
   versionId.value = null;
   loadingVersions.value = true;
+  versionError.value = null;
   try {
     const list = await resourcesModpackVersions({
       platform: platform.value,
       project_id: hit.project_id,
+      ...(filters.value.game_versions && { game_versions: filters.value.game_versions }),
+      ...(filters.value.loaders && { loaders: filters.value.loaders }),
     });
     if (id !== versionSeq) return;
     versions.value = list;
     versionId.value = defaultVersion(list)?.id ?? null;
   } catch (err) {
-    if (id === versionSeq) message.error(formatError(toAppError(err)));
+    if (id === versionSeq) versionError.value = toAppError(err);
   } finally {
     if (id === versionSeq) loadingVersions.value = false;
   }
@@ -291,14 +326,21 @@ async function confirm() {
     </NTabs>
 
     <template v-if="mode !== 'file'">
-      <template v-if="!selected">
+      <div v-show="!selected">
         <NInput v-model:value="query" clearable :placeholder="t(searchKey)">
           <template #prefix
             ><NIcon><Search20Regular /></NIcon
           ></template>
         </NInput>
+        <ModpackDiscoveryFilters
+          v-if="onlineOnly"
+          :key="platform"
+          :platform="platform"
+          @change="filters = $event"
+        />
         <NAlert v-if="searchError" type="error" class="block">
           {{ formatError(searchError) }}
+          <NButton size="small" @click="search">{{ t("resources.browse.retry") }}</NButton>
         </NAlert>
         <NSpin :show="searching" class="hits">
           <NEmpty
@@ -326,9 +368,20 @@ async function confirm() {
             </button>
           </div>
         </NSpin>
-        <div class="credit">{{ t(creditKey) }}</div>
-      </template>
-      <template v-else>
+        <div class="results-footer">
+          <span class="credit">{{ t(creditKey) }}</span>
+          <span v-if="onlineOnly && total !== null" class="credit">
+            {{ t("resources.modpack.resultCount", { count: total.toLocaleString(locale) }) }}
+          </span>
+          <NPagination
+            v-if="onlineOnly && pageCount > 1"
+            v-model:page="page"
+            :page-count="pageCount"
+            simple
+          />
+        </div>
+      </div>
+      <template v-if="selected">
         <div class="chosen">
           <ResourceIcon
             :url="selected.icon_url"
@@ -353,6 +406,15 @@ async function confirm() {
             :disabled="busy"
             filterable
           />
+        </div>
+        <NAlert v-if="versionError" type="error">
+          {{ formatError(versionError) }}
+          <NButton size="small" @click="select(selected)">{{
+            t("resources.browse.retry")
+          }}</NButton>
+        </NAlert>
+        <div v-else-if="!loadingVersions && versions.length === 0" class="hint">
+          {{ t("resources.modpack.noVersions") }}
         </div>
         <div v-if="version" class="hint">
           {{
@@ -541,8 +603,16 @@ async function confirm() {
   color: var(--tmcl-text-secondary);
 }
 
-.credit {
-  margin-top: 4px;
+.results-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.results-footer > :first-child {
+  margin-inline-end: auto;
 }
 
 .hint {

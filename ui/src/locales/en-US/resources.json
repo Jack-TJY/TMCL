@@ -103,6 +103,87 @@
     "started": "Updating {count} resource(s). Check the task center for progress"
   },
   "modpack": {
+    "resultCount": "{count} modpacks",
+    "noVersions": "No file versions match the current filters",
+    "discovery": {
+      "loading": "Loading filters…",
+      "loadFailed": "Couldn't load this platform’s filters",
+      "sort": "Sort by",
+      "order": "Sort direction",
+      "any": "Any",
+      "versions": "Game versions",
+      "loaders": "Mod loaders",
+      "categories": "Categories",
+      "environments": "Environments",
+      "licenses": "Licenses",
+      "disclosures": "Content disclosures",
+      "openness": "Source availability",
+      "archived": "Archive status",
+      "versionGroup": "Game version group",
+      "slug": "Project slug",
+      "author": "Author ID",
+      "primaryAuthor": "Primary author ID",
+      "projectIds": "Project IDs",
+      "invalidIds": "Enter positive 32-bit IDs separated by commas or spaces.",
+      "advanced": "Advanced filters",
+      "reset": "Reset filters",
+      "orders": {
+        "asc": "Ascending",
+        "desc": "Descending"
+      },
+      "opennessOptions": {
+        "open": "Open source",
+        "closed": "Closed source"
+      },
+      "archiveOptions": {
+        "include": "Include archived",
+        "exclude": "Exclude archived",
+        "only": "Archived only"
+      },
+      "sorts": {
+        "relevance": "Relevance",
+        "downloads": "Downloads",
+        "follows": "Followers",
+        "newest": "Newest",
+        "updated": "Recently updated",
+        "featured": "Featured",
+        "popularity": "Popularity",
+        "last_updated": "Last updated",
+        "name": "Name",
+        "author": "Author",
+        "total_downloads": "Total downloads",
+        "category": "Category",
+        "game_version": "Game version",
+        "featured_released": "Featured release",
+        "released_date": "Release date"
+      },
+      "environment": {
+        "client_only": "Client only",
+        "client_and_server": "Client and server required",
+        "client_only_server_optional": "Client required, server optional",
+        "singleplayer_only": "Single-player only",
+        "server_only": "Server only",
+        "client_or_server": "Client or server",
+        "client_or_server_prefers_both": "Either side, both recommended",
+        "server_only_client_optional": "Server required, client optional",
+        "dedicated_server_only": "Dedicated server only",
+        "unknown": "Unknown"
+      },
+      "disclosure": {
+        "advertisements": "Advertisements",
+        "ai_content": "AI-generated content",
+        "ai_content_assets": "AI-generated assets",
+        "ai_content_code": "AI-generated code",
+        "ai_content_text": "AI-generated text",
+        "derivative_work": "Derivative work",
+        "epilepsy_triggers": "Epilepsy triggers",
+        "paid_features": "Paid features",
+        "system_interactions": "System interactions",
+        "telemetry": "Telemetry",
+        "telemetry_always_active": "Always-on telemetry",
+        "telemetry_opt_in": "Opt-in telemetry"
+      }
+    },
     "title": "Install modpack",
     "file": "Local file",
     "search": "Search Modrinth modpacks",

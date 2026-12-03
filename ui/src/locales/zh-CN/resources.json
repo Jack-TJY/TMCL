@@ -103,6 +103,87 @@
     "started": "已开始更新 {count} 个资源，可在任务中心查看进度"
   },
   "modpack": {
+    "resultCount": "共 {count} 个整合包",
+    "noVersions": "没有符合当前条件的文件版本",
+    "discovery": {
+      "loading": "正在加载筛选项…",
+      "loadFailed": "无法加载平台筛选项",
+      "sort": "排序方式",
+      "order": "排序方向",
+      "any": "不限",
+      "versions": "游戏版本",
+      "loaders": "加载器",
+      "categories": "分类",
+      "environments": "运行环境",
+      "licenses": "许可证",
+      "disclosures": "内容披露",
+      "openness": "开源状态",
+      "archived": "归档状态",
+      "versionGroup": "游戏版本组",
+      "slug": "项目短名",
+      "author": "作者 ID",
+      "primaryAuthor": "主要作者 ID",
+      "projectIds": "项目 ID",
+      "invalidIds": "请输入有效的正整数 ID，多个 ID 用逗号或空格分隔。",
+      "advanced": "高级筛选",
+      "reset": "清空筛选",
+      "orders": {
+        "asc": "升序",
+        "desc": "降序"
+      },
+      "opennessOptions": {
+        "open": "开源",
+        "closed": "闭源"
+      },
+      "archiveOptions": {
+        "include": "包含归档项目",
+        "exclude": "排除归档项目",
+        "only": "仅归档项目"
+      },
+      "sorts": {
+        "relevance": "相关度",
+        "downloads": "下载量",
+        "follows": "关注数",
+        "newest": "最新发布",
+        "updated": "最近更新",
+        "featured": "精选",
+        "popularity": "人气",
+        "last_updated": "更新时间",
+        "name": "名称",
+        "author": "作者",
+        "total_downloads": "总下载量",
+        "category": "分类",
+        "game_version": "游戏版本",
+        "featured_released": "精选发布时间",
+        "released_date": "发布日期"
+      },
+      "environment": {
+        "client_only": "仅客户端",
+        "client_and_server": "客户端与服务端均需安装",
+        "client_only_server_optional": "客户端必需，服务端可选",
+        "singleplayer_only": "仅单人游戏",
+        "server_only": "仅服务端",
+        "client_or_server": "客户端或服务端",
+        "client_or_server_prefers_both": "任一端均可，建议两端安装",
+        "server_only_client_optional": "服务端必需，客户端可选",
+        "dedicated_server_only": "仅独立服务端",
+        "unknown": "未知"
+      },
+      "disclosure": {
+        "advertisements": "广告",
+        "ai_content": "AI 生成内容",
+        "ai_content_assets": "AI 生成素材",
+        "ai_content_code": "AI 生成代码",
+        "ai_content_text": "AI 生成文本",
+        "derivative_work": "衍生作品",
+        "epilepsy_triggers": "可能诱发癫痫",
+        "paid_features": "付费功能",
+        "system_interactions": "与系统交互",
+        "telemetry": "遥测",
+        "telemetry_always_active": "始终启用的遥测",
+        "telemetry_opt_in": "自愿启用的遥测"
+      }
+    },
     "title": "安装整合包",
     "file": "本地文件",
     "search": "搜索 Modrinth 整合包",
