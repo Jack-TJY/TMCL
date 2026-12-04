@@ -8,7 +8,19 @@ vi.mock("@tauri-apps/api/core", () => ({
     onmessage?: (m: SeedMapResult) => void;
   },
 }));
-import { querySeedMap, seedVersions } from "./seed";
+import { querySeedMap, seedListSaves, seedVersions } from "./seed";
+
+describe("seed_list_saves", () => {
+  it("requests the instance by ID and preserves exact seeds and unknown versions", async () => {
+    const saves = [
+      { dir: "old", name: "Old world", seed: "-9223372036854775808", version: null },
+      { dir: "new", name: "New world", seed: "9223372036854775807", version: "26.3" },
+    ];
+    call.mockResolvedValueOnce(saves);
+    await expect(seedListSaves("test-instance")).resolves.toEqual(saves);
+    expect(call).toHaveBeenCalledWith("seed_list_saves", { args: { instance: "test-instance" } });
+  });
+});
 
 describe("seed_map_query", () => {
   it("returns the backend version capability list", async () => {
