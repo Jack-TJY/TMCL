@@ -6,6 +6,8 @@ import { blockAt, clamp, jumpPoint, SIZE, tileKey, tilesInView, zoomAt } from ".
 import { availableLayers, layerKinds, useMapData, type World } from "./useMapData";
 import { seedVersions } from "../../api/seed";
 import type { SeedVersionInfo } from "../../bindings/SeedVersionInfo";
+import SeedSavePicker from "./SeedSavePicker.vue";
+import type { SeedSavedWorld } from "../../bindings/SeedSavedWorld";
 import StructureIcon from "./StructureIcon.vue";
 import type { Pin } from "./useStructures";
 import type { SeedDimension } from "../../bindings/SeedDimension";
@@ -51,8 +53,22 @@ function switchDimension(next: SeedDimension) {
   layers.value = availableLayers(capabilities.value, version.value, next).slice(0, 1);
   cursor.value = null;
 }
+const needsVersion = ref(false);
 function onVersionChange(event: Event) {
-  version.value = (event.target as HTMLSelectElement).value;
+  applyVersion((event.target as HTMLSelectElement).value);
+}
+function selectSave(save: SeedSavedWorld) {
+  seed.value = save.seed;
+  invalid.value = "";
+  const match = capabilities.value.find(
+    (entry) => entry.version === save.version || entry.label === save.version,
+  );
+  needsVersion.value = !match;
+  if (match) applyVersion(match.version);
+}
+function applyVersion(next: string) {
+  needsVersion.value = false;
+  version.value = next;
   if (!dimensions.value.includes(dimension.value)) {
     dimension.value = dimensions.value[0] ?? "overworld";
   }
@@ -150,6 +166,7 @@ function expandPin(pin: Pin) {
   map.value?.focus({ preventScroll: true });
 }
 function apply() {
+  needsVersion.value = false;
   if (!seed.value.trim() || new TextEncoder().encode(seed.value).length > 1024) {
     invalid.value = "seedMap.badSeed";
     return;
@@ -248,6 +265,8 @@ onBeforeUnmount(() => observer?.disconnect());
       <h1 class="page-title">{{ t("seedMap.title") }}</h1>
       <p>{{ t("seedMap.subtitle") }} · {{ t("seedMap.predicted") }}</p>
     </header>
+    <SeedSavePicker v-if="capabilities.length" @select="selectSave" />
+    <p v-if="needsVersion" class="tip" role="status">{{ t("seedMap.saveVersionUnknown") }}</p>
     <form class="bar" @submit.prevent="apply">
       <label class="seed-input"
         >{{ t("seedMap.seed")
@@ -261,7 +280,7 @@ onBeforeUnmount(() => observer?.disconnect());
         </select></label
       ><label
         >{{ t("seedMap.dimension")
-        }}<select :value="dimension" @change="onDimensionChange">
+        }}<select :disabled="needsVersion" :value="dimension" @change="onDimensionChange">
           <option v-for="value in dimensions" :key="value" :value="value">
             {{ dimensionLabel(value) }}
           </option>
