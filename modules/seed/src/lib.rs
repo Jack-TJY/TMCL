@@ -3,16 +3,20 @@
 //! CPU-bound queries are synchronous. Run them on a blocking worker when
 //! integrating with an async application. Structure positions are start chunks.
 
+mod anvil;
 mod map;
 mod native;
 mod save;
+mod saved_map;
 mod structures;
 
 use std::str::FromStr;
 use tmcl_common::{AppError, AppResult, ErrorCode};
 
+pub use anvil::{SavedDimensionBounds, region_dir, saved_dimension_bounds};
 pub use map::{MAX_ZOOM, TILE_SIZE, Tile, biome_at, biome_color, cached_tile_png};
 pub use save::{SaveInfo, read_level_dat};
+pub use saved_map::{MAX_SAVED_ZOOM, SavedTile, render_saved_tile_png};
 pub use structures::{
     ChunkBounds, StructureKind, StructureStart, dimension_of, structure_starts, supports,
 };
