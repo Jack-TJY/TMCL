@@ -1,4 +1,12 @@
 {
+  "savePicker": "Read seed from a save",
+  "saveInstance": "Instance",
+  "saveWorld": "World save",
+  "useSave": "Use this save",
+  "loadingSaves": "Loading…",
+  "noSaves": "No saves with a readable seed in this instance.",
+  "noSaveInstances": "No instances available.",
+  "saveVersionUnknown": "Select the game version that matches this save.",
   "title": "Seed map",
   "subtitle": "Java Edition · Default Overworld · Y = 64",
   "seed": "World seed",

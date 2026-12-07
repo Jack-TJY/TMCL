@@ -1,4 +1,12 @@
 {
+  "savePicker": "从存档读取种子",
+  "saveInstance": "实例",
+  "saveWorld": "存档",
+  "useSave": "使用此存档",
+  "loadingSaves": "正在读取…",
+  "noSaves": "此实例没有可读取种子的存档。",
+  "noSaveInstances": "暂无可用实例。",
+  "saveVersionUnknown": "请选择与此存档匹配的游戏版本。",
   "title": "种子地图",
   "subtitle": "Java 版 · 默认主世界 · Y = 64",
   "seed": "世界种子",
