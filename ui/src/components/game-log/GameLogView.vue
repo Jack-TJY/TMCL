@@ -1,7 +1,14 @@
 <script setup lang="ts">
-// 游戏日志（PLAN.md M1-13），显示在独立的日志窗口中：实时滚动（停在底部时跟随新日志）、
-// 按关键字筛选、复制与导出，运行中可强制结束游戏。日志由后端脱敏后推送（M1-07），这里不再处理令牌。
-import { Copy20Regular, Dismiss20Regular, Save20Regular, Search20Regular } from "@vicons/fluent";
+// 游戏日志（PLAN.md M1-13、M3-03），显示在独立的日志窗口中：实时滚动（停在底部时跟随新日志）、
+// 按关键字筛选、复制与导出，运行中可强制结束游戏；崩溃时自动触发规则诊断，也可手动点击“分析崩溃”。
+// 日志由后端脱敏后推送（M1-07），诊断返回同样经过后端脱敏。
+import {
+  Copy20Regular,
+  Dismiss20Regular,
+  Save20Regular,
+  Search20Regular,
+  Stethoscope20Regular,
+} from "@vicons/fluent";
 import {
   NAlert,
   NButton,
@@ -15,8 +22,13 @@ import {
 } from "naive-ui";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { crashAnalyze } from "../../api/crash";
+import { toAppError } from "../../api/invoke";
 import { launchKill } from "../../api/launch";
+import type { AppError } from "../../bindings/AppError";
+import type { CrashAnalysis } from "../../bindings/CrashAnalysis";
 import { formatError } from "../../i18n";
+import CrashDiagnosisPanel from "./CrashDiagnosisPanel.vue";
 import { filterLines, logFileName, logText } from "./log";
 import { isActive, type GameSession, type SessionStatus } from "./sessions";
 
@@ -40,8 +52,74 @@ const query = ref("");
 const follow = ref(true);
 const list = ref<VirtualListInst | null>(null);
 
+const analysis = ref<CrashAnalysis | null>(null);
+const analyzing = ref(false);
+const analysisError = ref<AppError | null>(null);
+const showDiagnosis = ref(false);
+const manualTrigger = ref(false);
+let analyzeSeq = 0;
+let autoAnalyzedKey = "";
+
 const session = computed(() => props.session ?? undefined);
 const lines = computed(() => filterLines(session.value?.lines ?? [], query.value));
+const canAnalyze = computed(() => {
+  const s = session.value;
+  return Boolean(s && (!isActive(s) || s.lines.length > 0));
+});
+
+function sessionIdentity(s: GameSession | undefined): string {
+  return s ? `${s.instanceId}:${s.pid ?? "none"}` : "";
+}
+
+async function analyze(manual: boolean) {
+  const current = session.value;
+  if (!current) return;
+  const key = sessionIdentity(current);
+  const seq = ++analyzeSeq;
+  manualTrigger.value = manual;
+  analyzing.value = true;
+  analysisError.value = null;
+  if (manual) showDiagnosis.value = true;
+
+  try {
+    const sessionLog = current.lines.length > 0 ? logText(current.lines) : undefined;
+    const result = await crashAnalyze({
+      instance_id: current.instanceId,
+      session_log: sessionLog,
+    });
+    if (seq !== analyzeSeq || sessionIdentity(session.value) !== key) return;
+    analysis.value = result;
+    showDiagnosis.value = manual || result.diagnoses.length > 0;
+  } catch (err) {
+    if (seq !== analyzeSeq || sessionIdentity(session.value) !== key) return;
+    analysisError.value = toAppError(err);
+    if (manual) showDiagnosis.value = true;
+  } finally {
+    if (seq === analyzeSeq) analyzing.value = false;
+  }
+}
+
+// 切换实例或重新启动产生新进程时清空旧诊断；会话进入 crashed 时自动分析一次。
+watch(
+  () => [session.value?.instanceId, sessionIdentity(session.value), session.value?.status] as const,
+  ([id, key, status], prev) => {
+    const prevKey = prev?.[1] ?? "";
+    if (!id || (prevKey && key !== prevKey) || status === "starting") {
+      analyzeSeq++;
+      analysis.value = null;
+      analysisError.value = null;
+      analyzing.value = false;
+      showDiagnosis.value = false;
+      manualTrigger.value = false;
+      if (status === "starting" || !id) autoAnalyzedKey = "";
+    }
+    if (id && status === "crashed" && autoAnalyzedKey !== key) {
+      autoAnalyzedKey = key;
+      void analyze(false);
+    }
+  },
+  { immediate: true },
+);
 
 watch(
   () => [lines.value.length, session.value?.lines.at(-1)?.seq],
@@ -108,6 +186,18 @@ async function kill() {
       <span class="count">{{
         t("gameLog.count", { shown: lines.length, total: session?.lines.length ?? 0 })
       }}</span>
+      <NButton
+        size="small"
+        quaternary
+        :disabled="!canAnalyze"
+        :loading="analyzing && manualTrigger"
+        @click="analyze(true)"
+      >
+        <template #icon
+          ><NIcon><Stethoscope20Regular /></NIcon
+        ></template>
+        {{ t("gameLog.analyzeCrash") }}
+      </NButton>
       <NButton size="small" quaternary :disabled="lines.length === 0" @click="copy">
         <template #icon
           ><NIcon><Copy20Regular /></NIcon
@@ -127,6 +217,14 @@ async function kill() {
         {{ t("gameLog.kill") }}
       </NButton>
     </div>
+
+    <CrashDiagnosisPanel
+      v-if="showDiagnosis || (analyzing && session?.status === 'crashed')"
+      :analysis="analysis"
+      :loading="analyzing"
+      :error="analysisError"
+      @dismiss="showDiagnosis = false"
+    />
 
     <div class="log" :style="{ '--log-error': theme.errorColor }">
       <p v-if="lines.length === 0" class="log-empty">

@@ -1,0 +1,152 @@
+{
+  "panel": {
+    "title": "崩溃与日志诊断",
+    "analyzing": "正在分析崩溃报告与运行日志…",
+    "noMatches": "未匹配到已知崩溃规则。你可以查看下方日志、导出完整日志，或在设置中导出脱敏诊断包。",
+    "expand": "展开",
+    "collapse": "收起",
+    "dismiss": "关闭",
+    "evidence": "命中日志行",
+    "reportFile": "报告：{file}",
+    "minecraft": "Minecraft {version}",
+    "java": "Java {version}",
+    "os": "系统：{os}",
+    "modCount": "涉及 {count} 个模组"
+  },
+  "confidence": {
+    "high": "高置信度",
+    "medium": "中等置信度",
+    "low": "低置信度"
+  },
+  "category": {
+    "java_version": {
+      "label": "Java 版本不匹配",
+      "fallbackSuggestion": "当前 Java 运行时版本与游戏或模组不兼容，请在实例详情中切换至推荐的 Java 版本。"
+    },
+    "out_of_memory": {
+      "label": "内存不足",
+      "fallbackSuggestion": "Java 进程或系统内存耗尽，请在实例或全局设置中调整分配内存，并关闭占用较高的后台程序。"
+    },
+    "missing_dependency": {
+      "label": "缺少前置模组",
+      "fallbackSuggestion": "部分模组缺少必需的前置依赖或版本不满足要求，请补齐对应前置模组。"
+    },
+    "mod_conflict": {
+      "label": "模组冲突",
+      "fallbackSuggestion": "检测到模组不兼容、重复安装或 Mixin 注入冲突，请排查并移除冲突模组。"
+    },
+    "loader_mismatch": {
+      "label": "加载器不兼容",
+      "fallbackSuggestion": "模组所需的加载器类型或版本与当前实例不符，请升级模组加载器或更换适配版本的模组。"
+    },
+    "graphics_driver": {
+      "label": "显卡驱动崩溃",
+      "fallbackSuggestion": "显卡驱动在渲染时发生底层访问异常，请更新显卡驱动至最新稳定版，或尝试关闭光影与渲染优化模组。"
+    },
+    "opengl_error": {
+      "label": "OpenGL 图形错误",
+      "fallbackSuggestion": "当前显卡驱动无法创建游戏所需的 OpenGL 上下文，请更新核显/独显驱动并确保游戏运行在独立显卡上。"
+    },
+    "corrupted_config_or_world": {
+      "label": "配置文件或存档损坏",
+      "fallbackSuggestion": "模组配置文件或存档数据解析失败，请备份后删除损坏的配置文件以让游戏重新生成。"
+    }
+  },
+  "params": {
+    "required_java": "所需 Java：Java {value}",
+    "current_java": "当前 Java：Java {value}",
+    "class": "类：{value}",
+    "max_heap": "最大堆内存：{value}",
+    "allocator": "分配器：{value}",
+    "bytes": "申请大小：{value} 字节",
+    "mod": "模组：{value}",
+    "mod_id": "模组 ID：{value}",
+    "dependency": "缺少前置：{value}",
+    "required_version": "所需版本：{value}",
+    "actual_version": "当前版本：{value}",
+    "mod_file": "模组文件：{value}",
+    "provider": "语言提供器：{value}",
+    "missing_class": "缺失类：{value}",
+    "files": "冲突文件：{value}",
+    "mod_a": "模组 A：{value}",
+    "mod_b": "模组 B：{value}",
+    "mixin_config": "Mixin 配置：{value}",
+    "mixin": "Mixin：{value}",
+    "gpu_vendor": "显卡厂商：{value}",
+    "driver_dll": "驱动模块：{value}",
+    "glfw_code": "GLFW 错误码：{value}",
+    "reason": "详情：{value}",
+    "config_file": "配置文件：{value}",
+    "config_type": "配置类型：{value}"
+  },
+  "rules": {
+    "java_unsupported_class_version": {
+      "title": "Java 版本过低（无法加载高版本字节码）",
+      "suggestion": "游戏或模组需要更高版本的 Java 运行时（请查看下方“所需 Java”标签），请在实例详情中将 Java 设为“自动选择”或切换到对应高版本 Java。"
+    },
+    "java_legacy_forge_appclassloader": {
+      "title": "旧版 Forge 不兼容 Java 9 及以上版本",
+      "suggestion": "1.12.2 及更早的旧版 Forge 依赖 URLClassLoader，无法在 Java 9+ 上启动。请在实例设置中切换为 Java 8。"
+    },
+    "memory_native_allocation": {
+      "title": "系统物理内存或虚拟内存分配失败",
+      "suggestion": "操作系统无法为 JVM 分配更多原生内存。请适当调低实例的最大内存分配（避免占满系统内存），关闭多余后台程序，或开启系统虚拟内存（分页文件）。"
+    },
+    "memory_heap_space": {
+      "title": "Java 堆内存溢出（OutOfMemoryError）",
+      "suggestion": "游戏运行过程中耗尽了分配的 Java 堆内存。请在实例详情的“内存”设置中调高最大内存（大型整合包建议 6144 MB – 8192 MB）。"
+    },
+    "memory_metaspace": {
+      "title": "JVM 元空间（Metaspace）内存不足",
+      "suggestion": "加载的模组类数量过多导致元空间耗尽。请减少模组数量，或在实例自定义 JVM 参数中移除过小的 -XX:MaxMetaspaceSize 限制。"
+    },
+    "memory_direct_buffer": {
+      "title": "直接缓冲区（Direct Buffer）内存溢出",
+      "suggestion": "渲染或网络直接内存不足。请降低渲染距离、关闭高分辨率材质包/光影，或移除自定义 JVM 参数中过小的 -XX:MaxDirectMemorySize。"
+    },
+    "dep_fabric_missing": {
+      "title": "Fabric / Quilt 模组缺少必需前置",
+      "suggestion": "请根据下方列出的“缺少前置”与“所需版本”在资源下载页搜索并安装对应前置模组，或移除依赖它的模组。"
+    },
+    "dep_forge_missing": {
+      "title": "Forge / NeoForge 模组缺少前置或前置版本不符",
+      "suggestion": "请安装或升级下方“缺少前置”所指的依赖模组，使其满足所需版本范围。"
+    },
+    "loader_language_provider_mismatch": {
+      "title": "模组加载器版本过低或语言提供器不匹配",
+      "suggestion": "模组需要更高版本的 Forge / NeoForge 或特定语言加载器（如 Kotlin for Forge）。请升级加载器或补齐对应语言库模组。"
+    },
+    "dep_fabric_api_class_missing": {
+      "title": "缺少 Fabric API 或 Fabric API 版本不兼容",
+      "suggestion": "模组调用了不存在的 Fabric API 类。请在实例资源中安装或更新与当前 Minecraft 版本匹配的 Fabric API。"
+    },
+    "conflict_duplicate_mods": {
+      "title": "检测到重复安装的模组",
+      "suggestion": "mods 目录中存在多个相同模组 ID 的文件。请打开实例游戏目录，删除多余或旧版本的重复 jar 文件。"
+    },
+    "conflict_fabric_incompatible": {
+      "title": "模组之间声明了不兼容关系",
+      "suggestion": "下方列出的两个模组无法同时运行，请禁用或移除其中一个模组，或更换兼容版本。"
+    },
+    "conflict_mixin_apply_failed": {
+      "title": "模组 Mixin 字节码注入冲突",
+      "suggestion": "模组在修改游戏或其它模组代码时失败，通常由模组版本与游戏版本不匹配或两款优化/功能模组冲突引起。请优先排查并更新或禁用相关模组。"
+    },
+    "graphics_driver_access_violation": {
+      "title": "显卡 OpenGL 驱动模块崩溃（EXCEPTION_ACCESS_VIOLATION）",
+      "suggestion": "崩溃发生在显卡驱动 DLL 内部（常见于 AMD / Intel / NVIDIA 旧版或有缺陷的驱动）。请前往显卡官网清洁安装最新稳定版驱动，或在系统图形设置中将 javaw.exe 设为高性能独立显卡。"
+    },
+    "opengl_glfw_driver_unsupported": {
+      "title": "显卡驱动不支持 OpenGL（GLFW 65542）",
+      "suggestion": "系统当前使用的是缺少 OpenGL 支持的基础显示驱动。请安装显卡厂商官方驱动程序，若使用远程桌面请改在本地屏幕直接启动游戏。"
+    },
+    "opengl_glfw_context_unavailable": {
+      "title": "显卡不支持游戏所需的 OpenGL 版本（GLFW 65543）",
+      "suggestion": "当前显卡硬件或驱动不支持该版本 Minecraft 所需的 OpenGL 标准（例如 1.17+ 需要 OpenGL 3.2）。请更新显卡驱动，或在双显卡电脑上切换到独立显卡。"
+    },
+    "config_corrupted_mod_config": {
+      "title": "模组配置文件损坏（ConfigLoadingException）",
+      "suggestion": "模组无法解析损坏的配置文件（如空的或格式错误的 .toml 文件）。请打开实例目录，删除下方提示的配置文件后重新启动游戏。"
+    }
+  }
+}

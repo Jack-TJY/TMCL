@@ -36,6 +36,8 @@ fn handlers<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static 
         commands::auth::auth_ms_open_verification,
         commands::auth::auth_remove,
         commands::auth::auth_set_default,
+        // crash
+        commands::crash::crash_analyze,
         // diagnostics
         commands::diagnostics::diagnostics_export,
         // game
@@ -2720,5 +2722,66 @@ fov:0.0
         invoke(&webview, "sakura_stop", json!({})).unwrap();
         invoke(&webview, "sakura_clear_key", json!({})).unwrap();
         assert!(secrets.keys().is_empty());
+    }
+
+    #[test]
+    fn crash_analyze_over_ipc_handles_files_session_log_and_missing_instance() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path());
+        let (_app, webview) = mock_app_with(AppState::with_data(Ok(paths.clone())));
+
+        let missing = invoke(
+            &webview,
+            "crash_analyze",
+            json!({ "args": { "instance_id": "missing" } }),
+        )
+        .unwrap_err();
+        assert_eq!(missing["code"], "INSTANCE_NOT_FOUND");
+
+        let created = invoke(
+            &webview,
+            "instance_create",
+            json!({ "args": { "name": "CrashTest", "game_version": "1.20.1" } }),
+        )
+        .unwrap();
+        let id = created["id"].as_str().unwrap();
+        let game = paths.instance_game_dir(id);
+        std::fs::create_dir_all(game.join("crash-reports")).unwrap();
+        std::fs::write(
+            game.join("crash-reports/crash-2026-11-01_12.00.00-client.txt"),
+            "Time: 2026-11-01 12:00:00\nDescription: Out of memory --accessToken secret_tok\njava.lang.OutOfMemoryError: Java heap space\n",
+        )
+        .unwrap();
+
+        let res = invoke(
+            &webview,
+            "crash_analyze",
+            json!({
+                "args": {
+                    "instance_id": id,
+                    "session_log": "-Xmx2048M\nNative memory allocation (malloc) failed to allocate 1048576 bytes"
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            res["crash_report_file"],
+            "crash-2026-11-01_12.00.00-client.txt"
+        );
+        assert_eq!(res["summary"]["minecraft_version"], "1.20.1");
+        assert!(
+            !res["summary"]["description"]
+                .as_str()
+                .unwrap()
+                .contains("secret_tok")
+        );
+        let ids: Vec<&str> = res["diagnoses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["rule_id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["memory.native_allocation", "memory.heap_space"]);
+        assert_eq!(res["diagnoses"][1]["params"]["max_heap"], "2048M");
     }
 }

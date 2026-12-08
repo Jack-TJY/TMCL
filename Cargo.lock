@@ -4507,6 +4507,7 @@ dependencies = [
  "tempfile",
  "tmcl-auth",
  "tmcl-common",
+ "tmcl-crash",
  "tmcl-game",
  "tmcl-instance",
  "tmcl-java",
