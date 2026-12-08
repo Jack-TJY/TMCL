@@ -1,0 +1,152 @@
+{
+  "panel": {
+    "title": "Crash & log diagnosis",
+    "analyzing": "Analyzing crash reports and game logs…",
+    "noMatches": "No known crash pattern matched. Check the log lines below, export the log, or export a sanitized diagnostics bundle in Settings.",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "dismiss": "Dismiss",
+    "evidence": "Matched log line",
+    "reportFile": "Report: {file}",
+    "minecraft": "Minecraft {version}",
+    "java": "Java {version}",
+    "os": "OS: {os}",
+    "modCount": "{count} mods listed"
+  },
+  "confidence": {
+    "high": "High confidence",
+    "medium": "Medium confidence",
+    "low": "Low confidence"
+  },
+  "category": {
+    "java_version": {
+      "label": "Java version mismatch",
+      "fallbackSuggestion": "The active Java runtime is incompatible with this game version or mod set. Switch to the recommended Java runtime in Instance Details."
+    },
+    "out_of_memory": {
+      "label": "Out of memory",
+      "fallbackSuggestion": "The JVM or system ran out of memory. Adjust memory allocation in Instance or Global Settings and close heavy background apps."
+    },
+    "missing_dependency": {
+      "label": "Missing dependency",
+      "fallbackSuggestion": "One or more required dependency mods are missing or outdated. Install the required dependency versions."
+    },
+    "mod_conflict": {
+      "label": "Mod conflict",
+      "fallbackSuggestion": "Incompatible mods, duplicate mod files, or a Mixin injection conflict were detected. Disable or remove the conflicting mod."
+    },
+    "loader_mismatch": {
+      "label": "Mod loader mismatch",
+      "fallbackSuggestion": "A mod requires a different mod loader or a newer loader version. Update the instance's mod loader or install a matching mod build."
+    },
+    "graphics_driver": {
+      "label": "Graphics driver crash",
+      "fallbackSuggestion": "A native access violation occurred inside your GPU driver. Update to the latest stable graphics driver or disable shaders and rendering mods."
+    },
+    "opengl_error": {
+      "label": "OpenGL graphics error",
+      "fallbackSuggestion": "Your graphics driver could not create the required OpenGL context. Update your GPU drivers and ensure Java runs on your dedicated GPU."
+    },
+    "corrupted_config_or_world": {
+      "label": "Corrupted config or world",
+      "fallbackSuggestion": "A mod configuration file or world data failed to parse. Back up and delete the corrupted config file so the mod can regenerate it."
+    }
+  },
+  "params": {
+    "required_java": "Required Java: Java {value}",
+    "current_java": "Current Java: Java {value}",
+    "class": "Class: {value}",
+    "max_heap": "Max heap: {value}",
+    "allocator": "Allocator: {value}",
+    "bytes": "Requested: {value} bytes",
+    "mod": "Mod: {value}",
+    "mod_id": "Mod ID: {value}",
+    "dependency": "Missing dependency: {value}",
+    "required_version": "Required version: {value}",
+    "actual_version": "Installed version: {value}",
+    "mod_file": "Mod file: {value}",
+    "provider": "Language provider: {value}",
+    "missing_class": "Missing class: {value}",
+    "files": "Conflicting files: {value}",
+    "mod_a": "Mod A: {value}",
+    "mod_b": "Mod B: {value}",
+    "mixin_config": "Mixin config: {value}",
+    "mixin": "Mixin: {value}",
+    "gpu_vendor": "GPU vendor: {value}",
+    "driver_dll": "Driver DLL: {value}",
+    "glfw_code": "GLFW code: {value}",
+    "reason": "Reason: {value}",
+    "config_file": "Config file: {value}",
+    "config_type": "Config type: {value}"
+  },
+  "rules": {
+    "java_unsupported_class_version": {
+      "title": "Java version is too old for compiled class files",
+      "suggestion": "Minecraft or one of your mods requires a newer Java runtime (see Required Java below). Set Java to Auto or select the required Java version in Instance Details."
+    },
+    "java_legacy_forge_appclassloader": {
+      "title": "Legacy Forge is incompatible with Java 9+",
+      "suggestion": "Forge for Minecraft 1.12.2 and earlier expects URLClassLoader and cannot launch on Java 9 or newer. Switch this instance to Java 8."
+    },
+    "memory_native_allocation": {
+      "title": "System native or virtual memory allocation failed",
+      "suggestion": "The OS could not allocate native memory for the JVM. Lower the instance max memory so system RAM isn't exhausted, close heavy apps, or enable the OS page file."
+    },
+    "memory_heap_space": {
+      "title": "Java heap space exhausted (OutOfMemoryError)",
+      "suggestion": "The game ran out of allocated Java heap memory. Increase maximum memory in Instance Details (6144 MB – 8192 MB is recommended for large modpacks)."
+    },
+    "memory_metaspace": {
+      "title": "JVM Metaspace out of memory",
+      "suggestion": "Too many mod classes exhausted JVM Metaspace. Remove unused mods or remove overly restrictive -XX:MaxMetaspaceSize custom JVM arguments."
+    },
+    "memory_direct_buffer": {
+      "title": "Direct buffer memory exhausted",
+      "suggestion": "Off-heap direct buffer memory ran out. Lower render distance, disable high-res resource packs or shaders, or remove restrictive -XX:MaxDirectMemorySize JVM flags."
+    },
+    "dep_fabric_missing": {
+      "title": "Missing required Fabric / Quilt dependency mod",
+      "suggestion": "Install the missing dependency listed below (matching the required version) from Resources, or remove the mod that depends on it."
+    },
+    "dep_forge_missing": {
+      "title": "Missing or incompatible Forge / NeoForge dependency",
+      "suggestion": "Install or update the required dependency mod listed below so its version satisfies the expected range."
+    },
+    "loader_language_provider_mismatch": {
+      "title": "Mod loader or language provider version mismatch",
+      "suggestion": "This mod requires a newer Forge / NeoForge build or a language provider mod (such as Kotlin for Forge). Update the loader or install the required provider."
+    },
+    "dep_fabric_api_class_missing": {
+      "title": "Fabric API is missing or outdated",
+      "suggestion": "A mod tried to load a missing Fabric API class. Install or update Fabric API for your Minecraft version in Instance Resources."
+    },
+    "conflict_duplicate_mods": {
+      "title": "Duplicate mod files detected",
+      "suggestion": "Multiple mod files provide the same mod ID in your mods folder. Open the instance game directory and remove duplicate or older JAR files."
+    },
+    "conflict_fabric_incompatible": {
+      "title": "Incompatible mods detected",
+      "suggestion": "The two mods listed below explicitly conflict with each other. Disable or remove one of them, or install a compatible version."
+    },
+    "conflict_mixin_apply_failed": {
+      "title": "Mod Mixin bytecode injection failed",
+      "suggestion": "A mod failed while patching game or mod classes, usually caused by a mod built for another Minecraft version or conflicting optimization mods. Update or disable the offending mod."
+    },
+    "graphics_driver_access_violation": {
+      "title": "Graphics OpenGL driver crash (EXCEPTION_ACCESS_VIOLATION)",
+      "suggestion": "A native crash occurred inside your GPU's OpenGL driver DLL. Perform a clean update to the latest stable GPU driver, or assign javaw.exe to your high-performance dedicated GPU."
+    },
+    "opengl_glfw_driver_unsupported": {
+      "title": "Graphics driver does not support OpenGL (GLFW 65542)",
+      "suggestion": "Windows is using a basic display adapter without OpenGL support. Install official GPU drivers from AMD, NVIDIA, or Intel, and avoid launching over Remote Desktop."
+    },
+    "opengl_glfw_context_unavailable": {
+      "title": "Required OpenGL version is unavailable (GLFW 65543)",
+      "suggestion": "Your GPU or driver does not support the OpenGL version required by Minecraft (e.g. OpenGL 3.2+ for 1.17+). Update your GPU driver or switch to a dedicated graphics card."
+    },
+    "config_corrupted_mod_config": {
+      "title": "Corrupted mod configuration file (ConfigLoadingException)",
+      "suggestion": "A mod failed to parse a corrupted or truncated config file (such as a .toml file). Open the instance folder, delete the config file listed below, and relaunch."
+    }
+  }
+}

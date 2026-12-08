@@ -18,5 +18,6 @@
     "crashed": "已崩溃（{code}）",
     "failed": "启动失败"
   },
-  "openFailed": "无法打开日志窗口"
+  "openFailed": "无法打开日志窗口",
+  "analyzeCrash": "分析崩溃"
 }

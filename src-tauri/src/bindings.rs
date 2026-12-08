@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 
 use tmcl_auth::AccountList;
 use tmcl_common::{AppError, TaskFinished, TaskProgress};
+use tmcl_crash::{
+    CrashAnalysis, CrashCategory, CrashDiagnosis, CrashSummary, LogSource, RuleConfidence,
+};
 use tmcl_resources::{
     InstallPlan, InstalledList, ModpackFilterOptions, ModpackInfo, ResourceImportResult,
     ResourcePage,
@@ -26,6 +29,7 @@ use crate::commands::appearance::{
 use crate::commands::auth::{
     AuthAddAuthlibArgs, AuthAddOfflineArgs, AuthAuthlibServerArgs, AuthIdArgs, AuthMsOpenArgs,
 };
+use crate::commands::crash::CrashAnalyzeArgs;
 use crate::commands::diagnostics::{DiagnosticsExportArgs, DiagnosticsExported};
 use crate::commands::game::{GameInstallArgs, GameVersionList, GameVersionListArgs};
 use crate::commands::instance::{
@@ -110,6 +114,14 @@ fn export_all(dir: &Path) -> Result<(), ExportError> {
     AuthAuthlibServerArgs::export_all(&cfg)?;
     AuthIdArgs::export_all(&cfg)?;
     AuthMsOpenArgs::export_all(&cfg)?;
+    // crash
+    CrashAnalysis::export_all(&cfg)?;
+    CrashAnalyzeArgs::export_all(&cfg)?;
+    CrashCategory::export_all(&cfg)?;
+    CrashDiagnosis::export_all(&cfg)?;
+    CrashSummary::export_all(&cfg)?;
+    LogSource::export_all(&cfg)?;
+    RuleConfidence::export_all(&cfg)?;
     // diagnostics
     DiagnosticsExportArgs::export_all(&cfg)?;
     DiagnosticsExported::export_all(&cfg)?;
