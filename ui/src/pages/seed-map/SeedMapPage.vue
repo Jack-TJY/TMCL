@@ -1,20 +1,42 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { formatError } from "../../i18n";
-import { blockAt, clamp, jumpPoint, SIZE, tileKey, tilesInView, zoomAt } from "./viewport";
-import { availableLayers, layerKinds, useMapData, type World } from "./useMapData";
 import { seedVersions } from "../../api/seed";
-import type { SeedVersionInfo } from "../../bindings/SeedVersionInfo";
-import SeedSavePicker from "./SeedSavePicker.vue";
-import type { SeedSavedWorld } from "../../bindings/SeedSavedWorld";
-import StructureIcon from "./StructureIcon.vue";
-import type { Pin } from "./useStructures";
 import type { SeedDimension } from "../../bindings/SeedDimension";
-import type { SeedTile } from "../../bindings/SeedTile";
+import type { SeedSavedWorld } from "../../bindings/SeedSavedWorld";
 import type { SeedStructureKind } from "../../bindings/SeedStructureKind";
+import type { SeedTile } from "../../bindings/SeedTile";
+import type { SeedVersionInfo } from "../../bindings/SeedVersionInfo";
+import { formatError } from "../../i18n";
+import SeedSavePicker from "./SeedSavePicker.vue";
+import StructureIcon from "./StructureIcon.vue";
+import { availableLayers, layerKinds, useMapData, type World } from "./useMapData";
+import { useSavedMapData, type SavedWorldTarget } from "./useSavedMapData";
+import type { Pin } from "./useStructures";
+import {
+  SAVED_MAX_ZOOM,
+  SAVED_MIN_ZOOM,
+  SIZE,
+  blockAt,
+  boundsCenter,
+  clamp,
+  jumpPoint,
+  tileKey,
+  tilesInView,
+  zoomAt,
+} from "./viewport";
+
+const ALL_DIMENSIONS: SeedDimension[] = ["overworld", "the_nether", "the_end"];
+
 const { t } = useI18n();
 const capabilities = ref<SeedVersionInfo[]>([]);
+const mode = ref<"predicted" | "saved">("predicted");
+const activeSave = ref<{
+  instance: string;
+  instanceName: string;
+  world: SeedSavedWorld;
+} | null>(null);
+
 const seed = ref("0"),
   version = ref("26.3"),
   dimension = ref<SeedDimension>("overworld"),
@@ -26,6 +48,10 @@ const seed = ref("0"),
 const v = ref({ x: 0, z: 0, zoom: 1, w: 0, h: 0 });
 const map = ref<HTMLElement | null>(null);
 const layers = ref<SeedStructureKind[]>(["village"]);
+
+const minZoom = computed(() => (mode.value === "saved" ? SAVED_MIN_ZOOM : 0));
+const maxZoom = computed(() => (mode.value === "saved" ? SAVED_MAX_ZOOM : 12));
+
 const available = computed(() => {
   const offered = availableLayers(capabilities.value, world.value.version, world.value.dimension);
   // Before the capability list arrives, keep the full icon set so the page is
@@ -33,10 +59,13 @@ const available = computed(() => {
   if (offered.length || capabilities.value.length) return offered;
   return layerKinds;
 });
+
 const dimensions = computed<SeedDimension[]>(() => {
+  if (mode.value === "saved") return ALL_DIMENSIONS;
   const capability = capabilities.value.find((candidate) => candidate.version === version.value);
   return capability ? capability.structures.map((group) => group.dimension) : ["overworld"];
 });
+
 function dimensionLabel(value: SeedDimension) {
   return t(
     value === "the_nether"
@@ -46,18 +75,39 @@ function dimensionLabel(value: SeedDimension) {
         : "seedMap.dimensionOverworld",
   );
 }
+
 function switchDimension(next: SeedDimension) {
   dimension.value = next;
   // Switch the world identity first so stale query results are discarded.
   world.value = { version: version.value, seed: seed.value, dimension: next };
   layers.value = availableLayers(capabilities.value, version.value, next).slice(0, 1);
   cursor.value = null;
+  if (mode.value === "saved") pendingAutoCenter.value = true;
 }
+
 const needsVersion = ref(false);
+const pendingAutoCenter = ref(false);
+
 function onVersionChange(event: Event) {
   applyVersion((event.target as HTMLSelectElement).value);
 }
-function selectSave(save: SeedSavedWorld) {
+
+function setMode(next: "predicted" | "saved") {
+  if (next === "saved" && !activeSave.value) return;
+  if (mode.value === next) return;
+  mode.value = next;
+  const lo = next === "saved" ? SAVED_MIN_ZOOM : 0;
+  const hi = next === "saved" ? SAVED_MAX_ZOOM : 12;
+  if (v.value.zoom < lo || v.value.zoom > hi) {
+    v.value = { ...v.value, zoom: Math.max(lo, Math.min(hi, v.value.zoom)) };
+  }
+  if (next === "predicted" && !dimensions.value.includes(dimension.value)) {
+    switchDimension(dimensions.value[0] ?? "overworld");
+  }
+  cursor.value = null;
+}
+
+function selectSave(save: SeedSavedWorld, instanceId = "", instanceName = "") {
   seed.value = save.seed;
   invalid.value = "";
   const match = capabilities.value.find(
@@ -65,11 +115,18 @@ function selectSave(save: SeedSavedWorld) {
   );
   needsVersion.value = !match;
   if (match) applyVersion(match.version);
+  if (instanceId) {
+    activeSave.value = { instance: instanceId, instanceName, world: save };
+    pendingAutoCenter.value = true;
+    mode.value = "saved";
+    v.value = { ...v.value, zoom: 0 };
+  }
 }
+
 function applyVersion(next: string) {
   needsVersion.value = false;
   version.value = next;
-  if (!dimensions.value.includes(dimension.value)) {
+  if (mode.value === "predicted" && !dimensions.value.includes(dimension.value)) {
     dimension.value = dimensions.value[0] ?? "overworld";
   }
   const offered = availableLayers(capabilities.value, version.value, dimension.value);
@@ -78,6 +135,7 @@ function applyVersion(next: string) {
   world.value = { version: version.value, seed: seed.value, dimension: dimension.value };
   cursor.value = null;
 }
+
 async function loadCapabilities() {
   try {
     capabilities.value = await seedVersions();
@@ -97,17 +155,86 @@ async function loadCapabilities() {
     invalid.value = "seedMap.versionsFailed";
   }
 }
+
 function onDimensionChange(event: Event) {
   switchDimension((event.target as HTMLSelectElement).value as SeedDimension);
 }
-const visible = computed(() => tilesInView(v.value));
-const { urls, placeholders, markers, partial, busy, error, retry } = useMapData(
-  world,
-  visible,
-  layers,
-  v,
+
+const visible = computed(() => tilesInView(v.value, mode.value === "saved" ? SAVED_MAX_ZOOM : 12));
+const predictedVisible = computed(() => (mode.value === "predicted" ? visible.value : []));
+const savedVisible = computed(() => (mode.value === "saved" ? visible.value : []));
+const activeLayers = computed(() => (mode.value === "predicted" ? layers.value : []));
+
+const predictedMap = useMapData(world, predictedVisible, activeLayers, v);
+
+const savedTarget = computed<SavedWorldTarget | null>(() =>
+  mode.value === "saved" && activeSave.value
+    ? {
+        instance: activeSave.value.instance,
+        world: activeSave.value.world.dir,
+        dimension: dimension.value,
+      }
+    : null,
 );
+const savedMap = useSavedMapData(savedTarget, savedVisible);
+
+watch(
+  () => savedMap.bounds.value,
+  (b) => {
+    if (!pendingAutoCenter.value || !b) return;
+    pendingAutoCenter.value = false;
+    if (b.chunk_bounds) {
+      const center = boundsCenter(b.chunk_bounds);
+      v.value = { ...v.value, x: center.x, z: center.z };
+    }
+  },
+);
+
+function jumpToGenerated() {
+  const b = savedMap.bounds.value?.chunk_bounds;
+  if (!b) return;
+  const center = boundsCenter(b);
+  v.value = { ...v.value, x: center.x, z: center.z };
+  cursor.value = null;
+}
+
+function refreshSave() {
+  savedMap.refresh();
+}
+
+const savedWorldTitle = computed(() => {
+  if (!activeSave.value) return "";
+  const w = activeSave.value.world;
+  const worldLabel = w.name || w.dir;
+  return activeSave.value.instanceName
+    ? `${activeSave.value.instanceName} / ${worldLabel}`
+    : worldLabel;
+});
+
+const activeUrls = computed(() => (mode.value === "saved" ? savedMap.urls : predictedMap.urls));
+const activePlaceholders = computed(
+  () =>
+    (mode.value === "saved" ? savedMap.placeholders.value : predictedMap.placeholders?.value) ?? [],
+);
+const activeMarkers = computed(() => (mode.value === "saved" ? [] : predictedMap.markers.value));
+const activeBusy = computed(() =>
+  mode.value === "saved" ? savedMap.busy.value : predictedMap.busy.value,
+);
+const activeError = computed(() =>
+  mode.value === "saved" ? savedMap.error.value : predictedMap.error.value,
+);
+function retryActive() {
+  if (mode.value === "saved") savedMap.refresh();
+  else predictedMap.retry();
+}
+
 const step = computed(() => 2 ** v.value.zoom);
+const scaleLabel = computed(() =>
+  step.value >= 1
+    ? t("seedMap.scale", { n: step.value })
+    : t("seedMap.scaleZoomed", { n: Math.round(1 / step.value) }),
+);
+
 function tileStyle(tile: SeedTile) {
   const factor = 2 ** tile.zoom;
   const size = (SIZE * factor) / step.value;
@@ -121,14 +248,18 @@ const pos = (x: number, z: number) => ({
   left: (x - v.value.x) / step.value + v.value.w / 2 + "px",
   top: (z - v.value.z) / step.value + v.value.h / 2 + "px",
 });
+
 const cursor = ref<{ x: number; z: number } | null>(null),
   jumpX = ref("0"),
   jumpZ = ref("0"),
   invalid = ref("");
 const selectedPinKey = ref(""),
   inspectingPin = ref(false);
-const selectedPin = computed(() => markers.value.find((pin) => pin.key === selectedPinKey.value));
-const tabPin = computed(() => selectedPin.value?.key ?? markers.value[0]?.key);
+const selectedPin = computed(() =>
+  activeMarkers.value.find((pin) => pin.key === selectedPinKey.value),
+);
+const tabPin = computed(() => selectedPin.value?.key ?? activeMarkers.value[0]?.key);
+
 function pinLabel(pin: Pin) {
   return t(pin.count > 1 ? "seedMap.cluster" : "seedMap.marker", {
     kind: t(`seedMap.layer.${pin.kind}`),
@@ -172,6 +303,7 @@ function apply() {
     return;
   }
   invalid.value = "";
+  setMode("predicted");
   world.value = { version: version.value, seed: seed.value, dimension: dimension.value };
   layers.value = layers.value.filter((k) => available.value.includes(k));
   cursor.value = null;
@@ -191,7 +323,7 @@ function origin() {
   jump();
 }
 function zoom(delta: number, x = v.value.w / 2, y = v.value.h / 2) {
-  v.value = zoomAt(v.value, delta, x, y);
+  v.value = zoomAt(v.value, delta, x, y, minZoom.value, maxZoom.value);
   cursor.value = null;
 }
 function local(e: MouseEvent) {
@@ -263,34 +395,82 @@ onBeforeUnmount(() => observer?.disconnect());
   <section class="seed-page">
     <header>
       <h1 class="page-title">{{ t("seedMap.title") }}</h1>
-      <p>{{ t("seedMap.subtitle") }} · {{ t("seedMap.predicted") }}</p>
+      <p>
+        {{ t("seedMap.subtitle") }} ·
+        {{ mode === "saved" ? t("seedMap.savedSubtitle") : t("seedMap.predicted") }}
+      </p>
     </header>
     <SeedSavePicker v-if="capabilities.length" @select="selectSave" />
-    <p v-if="needsVersion" class="tip" role="status">{{ t("seedMap.saveVersionUnknown") }}</p>
+    <div v-if="activeSave" class="mode-bar" role="group" :aria-label="t('seedMap.modeLabel')">
+      <div class="mode-switch">
+        <button
+          type="button"
+          :class="{ active: mode === 'saved' }"
+          :aria-pressed="mode === 'saved'"
+          @click="setMode('saved')"
+        >
+          {{ t("seedMap.modeSaved") }}
+        </button>
+        <button
+          type="button"
+          :class="{ active: mode === 'predicted' }"
+          :aria-pressed="mode === 'predicted'"
+          @click="setMode('predicted')"
+        >
+          {{ t("seedMap.modePredicted") }}
+        </button>
+      </div>
+      <span class="saved-target">{{ t("seedMap.savedTarget", { world: savedWorldTitle }) }}</span>
+      <template v-if="mode === 'saved'">
+        <button
+          type="button"
+          :disabled="!savedMap.bounds.value?.chunk_bounds"
+          @click="jumpToGenerated"
+        >
+          {{ t("seedMap.jumpToGenerated") }}
+        </button>
+        <button type="button" @click="refreshSave">{{ t("seedMap.refreshSave") }}</button>
+      </template>
+    </div>
+    <p v-if="needsVersion && mode === 'predicted'" class="tip" role="status">
+      {{ t("seedMap.saveVersionUnknown") }}
+    </p>
     <form class="bar" @submit.prevent="apply">
       <label class="seed-input"
         >{{ t("seedMap.seed")
-        }}<input v-model="seed" maxlength="1024" spellcheck="false" autocomplete="off" /></label
+        }}<input
+          v-model="seed"
+          :disabled="mode === 'saved'"
+          maxlength="1024"
+          spellcheck="false"
+          autocomplete="off" /></label
       ><label
         >{{ t("seedMap.version")
-        }}<select :value="version" @change="onVersionChange">
+        }}<select :disabled="mode === 'saved'" :value="version" @change="onVersionChange">
           <option v-for="cap in capabilities" :key="cap.version" :value="cap.version">
             {{ cap.label }}
           </option>
         </select></label
       ><label
         >{{ t("seedMap.dimension")
-        }}<select :disabled="needsVersion" :value="dimension" @change="onDimensionChange">
+        }}<select
+          :disabled="needsVersion && mode === 'predicted'"
+          :value="dimension"
+          @change="onDimensionChange"
+        >
           <option v-for="value in dimensions" :key="value" :value="value">
             {{ dimensionLabel(value) }}
           </option>
         </select></label
-      ><button class="primary" type="submit">{{ t("seedMap.apply") }}</button>
+      ><button v-if="mode === 'predicted'" class="primary" type="submit">
+        {{ t("seedMap.apply") }}
+      </button>
     </form>
-    <div class="map-shell">
+    <div class="map-shell" :class="{ 'saved-shell': mode === 'saved' }">
       <div
         ref="map"
         class="map"
+        :class="{ 'saved-mode': mode === 'saved' }"
         tabindex="0"
         role="region"
         :aria-label="t('seedMap.title')"
@@ -303,27 +483,29 @@ onBeforeUnmount(() => observer?.disconnect());
         @wheel.prevent="wheel"
         @keydown="key"
       >
-        <template v-for="p in placeholders" :key="'ph/' + tileKey(p.tile)">
-          ><img
+        <template v-for="p in activePlaceholders" :key="'ph/' + tileKey(p.tile)">
+          <img
             :src="p.url"
             alt=""
             draggable="false"
             class="tile placeholder"
             :style="tileStyle(p.tile)"
-        /></template>
-        <template v-for="tile in visible" :key="tileKey(tile)"
-          ><img
-            v-if="urls.has(tileKey(tile))"
-            :src="urls.get(tileKey(tile))"
+          />
+        </template>
+        <template v-for="tile in visible" :key="tileKey(tile)">
+          <img
+            v-if="activeUrls.has(tileKey(tile))"
+            :src="activeUrls.get(tileKey(tile))"
             alt=""
             draggable="false"
             class="tile"
-            :style="pos(tile.x * SIZE * step, tile.z * SIZE * step)"
-        /></template>
+            :style="tileStyle(tile)"
+          />
+        </template>
         <component
-          v-for="m in markers"
-          :key="m.key"
           :is="m.count > 1 ? 'button' : 'span'"
+          v-for="m in activeMarkers"
+          :key="m.key"
           :type="m.count > 1 ? 'button' : undefined"
           :role="m.count === 1 ? 'img' : undefined"
           class="pin"
@@ -351,7 +533,7 @@ onBeforeUnmount(() => observer?.disconnect());
       <div class="zoom">
         <button
           type="button"
-          :disabled="v.zoom === 0"
+          :disabled="v.zoom <= minZoom"
           :aria-label="t('seedMap.zoomIn')"
           :title="t('seedMap.zoomIn')"
           @click="zoom(-1)"
@@ -359,7 +541,7 @@ onBeforeUnmount(() => observer?.disconnect());
           +</button
         ><button
           type="button"
-          :disabled="v.zoom === 12"
+          :disabled="v.zoom >= maxZoom"
           :aria-label="t('seedMap.zoomOut')"
           :title="t('seedMap.zoomOut')"
           @click="zoom(1)"
@@ -367,14 +549,44 @@ onBeforeUnmount(() => observer?.disconnect());
           −
         </button>
       </div>
-      <span v-if="busy" class="badge" role="status">{{ t("seedMap.working") }}</span>
+      <div class="badges">
+        <span v-if="mode === 'saved'" class="badge saved-pill">{{ t("seedMap.savedBadge") }}</span>
+        <span v-if="activeBusy" class="badge" role="status">{{ t("seedMap.working") }}</span>
+      </div>
     </div>
+    <div v-if="mode === 'saved'" class="saved-legend">
+      <span class="legend-item"
+        ><i class="swatch generated" aria-hidden="true" />{{
+          t("seedMap.savedGeneratedLegend")
+        }}</span
+      >
+      <span class="legend-item"
+        ><i class="swatch ungenerated" aria-hidden="true" />{{
+          t("seedMap.savedUngeneratedLegend")
+        }}</span
+      >
+      <span v-if="savedMap.bounds.value" class="saved-stats">{{
+        t("seedMap.savedStats", {
+          chunks: savedMap.bounds.value.allocated_chunks,
+          regions: savedMap.bounds.value.region_files,
+        })
+      }}</span>
+    </div>
+    <p
+      v-if="
+        mode === 'saved' && savedMap.bounds.value && savedMap.bounds.value.allocated_chunks === 0
+      "
+      class="tip"
+      role="status"
+    >
+      {{ t("seedMap.savedDimensionEmpty") }}
+    </p>
     <div class="readout">
       <b>{{ t("seedMap.center") }}: X {{ Math.floor(v.x) }} · Z {{ Math.floor(v.z) }}</b
       ><span v-if="cursor"
         >{{ t("seedMap.pointer") }}: X {{ Math.floor(cursor.x) }} · Z
         {{ Math.floor(cursor.z) }}</span
-      ><span>{{ t("seedMap.scale", { n: step }) }}</span>
+      ><span>{{ scaleLabel }}</span>
     </div>
     <p v-if="inspectingPin && selectedPin" class="pin-info">{{ pinLabel(selectedPin) }}</p>
     <form class="bar jump" @submit.prevent="jump">
@@ -383,20 +595,24 @@ onBeforeUnmount(() => observer?.disconnect());
       ><button type="submit">{{ t("seedMap.jump") }}</button
       ><button type="button" @click="origin">{{ t("seedMap.origin") }}</button>
     </form>
-    <fieldset v-if="available.length">
+    <fieldset v-if="mode === 'predicted' && available.length">
       <legend>{{ t("seedMap.layers") }}</legend>
       <label v-for="k in available" :key="k"
         ><input v-model="layers" type="checkbox" :value="k" /><StructureIcon :kind="k" />
         {{ t(`seedMap.layer.${k}`) }}</label
       >
     </fieldset>
-    <p v-if="dimension !== 'overworld'" class="tip">{{ t("seedMap.dimensionSlice") }}</p>
+    <p v-if="mode === 'predicted' && dimension !== 'overworld'" class="tip">
+      {{ t("seedMap.dimensionSlice") }}
+    </p>
     <p v-if="v.w && !visible.length && dimension === 'overworld'">{{ t("seedMap.edge") }}</p>
-    <p v-if="partial" class="tip">{{ t("seedMap.partial") }}</p>
+    <p v-if="mode === 'predicted' && predictedMap.partial.value" class="tip">
+      {{ t("seedMap.partial") }}
+    </p>
     <p class="tip">{{ t("seedMap.hint") }}</p>
     <p v-if="invalid" role="alert">{{ t(invalid) }}</p>
-    <p v-if="error" role="alert">
-      {{ formatError(error) }} <button @click="retry">{{ t("seedMap.retry") }}</button>
+    <p v-if="activeError" role="alert">
+      {{ formatError(activeError) }} <button @click="retryActive">{{ t("seedMap.retry") }}</button>
     </p>
   </section>
 </template>
@@ -413,15 +629,45 @@ p {
 }
 header p,
 .tip,
-.readout {
+.readout,
+.saved-legend {
   color: var(--tmcl-text-secondary);
 }
 .bar,
-.readout {
+.readout,
+.mode-bar,
+.saved-legend {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 8px 14px;
+}
+.mode-bar {
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--tmcl-stroke);
+  border-radius: 7px;
+  background: var(--tmcl-card, Canvas);
+}
+.mode-switch {
+  display: inline-flex;
+  border: 1px solid var(--tmcl-stroke);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.mode-switch button {
+  border: none;
+  border-radius: 0;
+}
+.mode-switch button.active {
+  background: var(--tmcl-accent, Highlight);
+  color: #fff;
+  font-weight: 600;
+}
+.saved-target {
+  font-size: 13px;
+  color: var(--tmcl-text-secondary);
+  margin-right: auto;
 }
 .bar label {
   display: grid;
@@ -469,6 +715,9 @@ button:disabled {
   border-radius: 9px;
   overflow: hidden;
 }
+.map-shell.saved-shell {
+  border-color: var(--tmcl-accent, var(--tmcl-stroke));
+}
 .map {
   isolation: isolate;
   height: clamp(260px, 47vh, 600px);
@@ -478,6 +727,10 @@ button:disabled {
   user-select: none;
   cursor: grab;
   background: repeating-conic-gradient(#293139 0 25%, #303942 0 50%) 0 0/24px 24px;
+}
+/* Diagonal hatch unambiguously marks ungenerated chunks (alpha = 0) vs generated terrain. */
+.map.saved-mode {
+  background: repeating-linear-gradient(135deg, #1a222b 0 10px, #242f3b 10px 20px);
 }
 .map:active {
   cursor: grabbing;
@@ -560,7 +813,7 @@ button:disabled {
   pointer-events: none;
 }
 .zoom,
-.badge {
+.badges {
   position: absolute;
   top: 9px;
 }
@@ -569,16 +822,51 @@ button:disabled {
   display: flex;
   gap: 3px;
 }
+.badges {
+  left: 9px;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
 .zoom button,
 .badge {
   background: #19232de6;
   color: white;
 }
 .badge {
-  left: 9px;
   padding: 3px 8px;
   border-radius: 4px;
-  pointer-events: none;
+  font-size: 12px;
+}
+.badge.saved-pill {
+  border: 1px solid #7fc29b80;
+  color: #d8f8e3;
+}
+.saved-legend {
+  align-items: center;
+  font-size: 13px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--tmcl-stroke);
+}
+.swatch.generated {
+  background: linear-gradient(135deg, #7db046 0 55%, #4076d6 55% 100%);
+}
+.swatch.ungenerated {
+  background: repeating-linear-gradient(135deg, #1a222b 0 4px, #2b3847 4px 8px);
+}
+.saved-stats {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .readout {
   font-variant-numeric: tabular-nums;

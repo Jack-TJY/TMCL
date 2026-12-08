@@ -57,8 +57,8 @@ use crate::commands::sakura::{
     SakuraTunnelList,
 };
 use crate::commands::seed::{
-    SeedMapArgs, SeedMapResult, SeedSavedWorld, SeedSavesArgs, SeedStructureCapability,
-    SeedVersionInfo,
+    SeedMapArgs, SeedMapResult, SeedSavedBounds, SeedSavedBoundsArgs, SeedSavedMapArgs,
+    SeedSavedTileResult, SeedSavedWorld, SeedSavesArgs, SeedStructureCapability, SeedVersionInfo,
 };
 use crate::commands::settings::{
     SettingsLanguage, SettingsSetArgs, SettingsSetLanguageArgs, SettingsSnapshot,
@@ -206,6 +206,10 @@ fn export_all(dir: &Path) -> Result<(), ExportError> {
     // seed
     SeedMapArgs::export_all(&cfg)?;
     SeedMapResult::export_all(&cfg)?;
+    SeedSavedBounds::export_all(&cfg)?;
+    SeedSavedBoundsArgs::export_all(&cfg)?;
+    SeedSavedMapArgs::export_all(&cfg)?;
+    SeedSavedTileResult::export_all(&cfg)?;
     SeedSavedWorld::export_all(&cfg)?;
     SeedSavesArgs::export_all(&cfg)?;
     SeedStructureCapability::export_all(&cfg)?;

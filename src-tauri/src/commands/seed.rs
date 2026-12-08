@@ -1,11 +1,11 @@
 //! Seed-map IPC: keep CPU work off the command thread. Query data goes only to
 //! the initiating webview's channel; normal task events carry lifecycle state.
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Runtime, State, ipc::Channel};
-use tmcl_common::{AppError, AppResult, ErrorCode, TaskCtx};
-use tmcl_seed::{ChunkBounds, Dimension, GameVersion, StructureKind, Tile};
+use tmcl_common::{AppError, AppResult, DataPaths, ErrorCode, TaskCtx};
+use tmcl_seed::{ChunkBounds, Dimension, GameVersion, MAX_SAVED_ZOOM, StructureKind, Tile};
 use tokio::sync::Semaphore;
 use ts_rs::TS;
 
@@ -192,12 +192,49 @@ pub struct SeedTile {
     z: i32,
     zoom: u8,
 }
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SeedChunkBounds {
-    min_x: i32,
-    min_z: i32,
-    max_x: i32,
-    max_z: i32,
+    pub min_x: i32,
+    pub min_z: i32,
+    pub max_x: i32,
+    pub max_z: i32,
+}
+
+/// Parameters for `seed_saved_bounds`.
+#[derive(Debug, Deserialize, TS)]
+pub struct SeedSavedBoundsArgs {
+    pub instance: String,
+    pub world: String,
+    #[serde(default)]
+    #[ts(optional)]
+    pub dimension: Option<SeedDimension>,
+}
+
+/// Summary of generated Anvil chunks in one dimension of a saved world.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+pub struct SeedSavedBounds {
+    pub chunk_bounds: Option<SeedChunkBounds>,
+    pub allocated_chunks: u32,
+    pub region_files: u32,
+}
+
+/// Parameters for `seed_saved_map`.
+#[derive(Debug, Deserialize, TS)]
+pub struct SeedSavedMapArgs {
+    pub instance: String,
+    pub world: String,
+    #[serde(default)]
+    #[ts(optional)]
+    pub dimension: Option<SeedDimension>,
+    pub tiles: Vec<SeedTile>,
+}
+
+/// One rendered 256×256 RGBA PNG tile from a saved world's Anvil regions.
+#[derive(Debug, Serialize, TS)]
+pub struct SeedSavedTileResult {
+    pub tile: SeedTile,
+    pub png: Vec<u8>,
+    pub generated_pixels: u32,
 }
 #[derive(Debug, Serialize, TS)]
 pub struct SeedStructureStart {
@@ -374,6 +411,127 @@ pub async fn seed_map_query<R: Runtime>(
                 &ctx,
                 |msg| results.send(msg).map_err(|_| AppError::cancelled()),
             )
+        })
+        .await
+        .map_err(|e| AppError::new(ErrorCode::CommonInternal).with_detail(e.to_string()))?
+    }))
+}
+
+fn is_safe_save_dir_name(world: &str) -> bool {
+    if world.is_empty()
+        || world.len() > 255
+        || world.contains(['/', '\\', ':', '\0'])
+        || matches!(world, "." | "..")
+    {
+        return false;
+    }
+    let mut comps = Path::new(world).components();
+    matches!(comps.next(), Some(Component::Normal(_))) && comps.next().is_none()
+}
+
+fn resolve_save_dir(paths: &DataPaths, instance: &str, world: &str) -> AppResult<PathBuf> {
+    if !tmcl_instance::store::is_valid_id(instance) || !paths.instance_dir(instance).is_dir() {
+        return Err(AppError::new(ErrorCode::InstanceNotFound).with_param("id", instance));
+    }
+    if !is_safe_save_dir_name(world) {
+        return Err(AppError::new(ErrorCode::SeedInvalidInput).with_param("field", "world"));
+    }
+    let dir = paths.instance_game_dir(instance).join("saves").join(world);
+    if !dir.is_dir() {
+        return Err(AppError::new(ErrorCode::SeedInvalidInput).with_param("field", "world"));
+    }
+    Ok(dir)
+}
+
+fn validate_saved_tiles(tiles: &[SeedTile]) -> AppResult<()> {
+    let invalid = |field| AppError::new(ErrorCode::SeedInvalidInput).with_param("field", field);
+    if !(1..=MAX_TILES).contains(&tiles.len()) {
+        return Err(invalid("tiles"));
+    }
+    if tiles.iter().any(|t| t.zoom > MAX_SAVED_ZOOM) {
+        return Err(invalid("zoom"));
+    }
+    Ok(())
+}
+
+fn run_saved_tiles(
+    world_dir: &Path,
+    dimension: Dimension,
+    tiles: Vec<SeedTile>,
+    ctx: &TaskCtx,
+    mut send: impl FnMut(SeedSavedTileResult) -> AppResult<()>,
+) -> AppResult<()> {
+    for tile in tiles {
+        let rendered = tmcl_seed::render_saved_tile_png(
+            world_dir,
+            dimension,
+            Tile {
+                x: tile.x,
+                z: tile.z,
+                zoom: tile.zoom,
+            },
+            ctx,
+        )?;
+        ctx.check_cancelled()?;
+        send(SeedSavedTileResult {
+            tile,
+            png: rendered.png,
+            generated_pixels: rendered.generated_pixels,
+        })?;
+    }
+    ctx.check_cancelled()
+}
+
+/// Scan generated Anvil region headers of one saved world dimension read-only.
+#[tauri::command]
+pub async fn seed_saved_bounds(
+    state: State<'_, AppState>,
+    args: SeedSavedBoundsArgs,
+) -> AppResult<SeedSavedBounds> {
+    let paths = state.data()?.clone();
+    let world_dir = resolve_save_dir(&paths, &args.instance, &args.world)?;
+    let dimension: Dimension = args.dimension.unwrap_or_default().into();
+    tokio::task::spawn_blocking(move || {
+        let b = tmcl_seed::saved_dimension_bounds(&world_dir, dimension)?;
+        Ok(SeedSavedBounds {
+            chunk_bounds: b.chunk_bounds.map(|c| SeedChunkBounds {
+                min_x: c.min_x,
+                min_z: c.min_z,
+                max_x: c.max_x,
+                max_z: c.max_z,
+            }),
+            allocated_chunks: b.allocated_chunks,
+            region_files: b.region_files,
+        })
+    })
+    .await
+    .map_err(|e| AppError::new(ErrorCode::CommonInternal).with_detail(e.to_string()))?
+}
+
+/// Start a cancellable read-only 2D surface tile query against a saved world.
+#[tauri::command]
+pub async fn seed_saved_map<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    args: SeedSavedMapArgs,
+    results: Channel<SeedSavedTileResult>,
+) -> AppResult<TaskStarted> {
+    validate_saved_tiles(&args.tiles)?;
+    let paths = state.data()?.clone();
+    let world_dir = resolve_save_dir(&paths, &args.instance, &args.world)?;
+    let dimension: Dimension = args.dimension.unwrap_or_default().into();
+    let tiles = args.tiles;
+    Ok(spawn_task(&app, "seed_saved_map", move |ctx| async move {
+        let permit = tokio::select! {
+            biased;
+            _=ctx.cancel.cancelled()=>return Err(AppError::cancelled()),
+            p=WORKERS.acquire()=>p.map_err(|_| AppError::new(ErrorCode::CommonInternal))?,
+        };
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            run_saved_tiles(&world_dir, dimension, tiles, &ctx, |msg| {
+                results.send(msg).map_err(|_| AppError::cancelled())
+            })
         })
         .await
         .map_err(|e| AppError::new(ErrorCode::CommonInternal).with_detail(e.to_string()))?

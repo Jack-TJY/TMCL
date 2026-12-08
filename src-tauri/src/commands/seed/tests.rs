@@ -173,3 +173,68 @@ fn lists_saved_worlds_and_skips_unreadable_ones() {
     assert_eq!(worlds[0].name, "Alpha");
     assert_eq!(worlds[0].seed, "-1");
 }
+
+#[test]
+fn saved_map_validates_world_names_zoom_and_streams_rgba_tiles() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = DataPaths::at(dir.path());
+    let inst_id = "0b6f1111-2222-4333-8444-555555555555";
+    let save_dir = paths
+        .instance_game_dir(inst_id)
+        .join("saves")
+        .join("MyWorld");
+    std::fs::create_dir_all(&save_dir).unwrap();
+
+    for bad in ["", ".", "..", "../etc", "a/b", "a\\b", "C:foo", "Missing"] {
+        assert_eq!(
+            resolve_save_dir(&paths, inst_id, bad).unwrap_err().code,
+            ErrorCode::SeedInvalidInput
+        );
+    }
+    assert_eq!(
+        resolve_save_dir(&paths, "0b6f1111-2222-4333-8444-999999999999", "MyWorld")
+            .unwrap_err()
+            .code,
+        ErrorCode::InstanceNotFound
+    );
+    assert_eq!(
+        resolve_save_dir(&paths, inst_id, "MyWorld").unwrap(),
+        save_dir
+    );
+
+    assert_eq!(
+        validate_saved_tiles(&[]).unwrap_err().code,
+        ErrorCode::SeedInvalidInput
+    );
+    assert_eq!(
+        validate_saved_tiles(&[SeedTile {
+            x: 0,
+            z: 0,
+            zoom: MAX_SAVED_ZOOM + 1
+        }])
+        .unwrap_err()
+        .code,
+        ErrorCode::SeedInvalidInput
+    );
+
+    let ctx = TaskCtx::noop("seed_saved_map");
+    let mut delivered = Vec::new();
+    run_saved_tiles(
+        &save_dir,
+        Dimension::Overworld,
+        vec![SeedTile {
+            x: 0,
+            z: 0,
+            zoom: 0,
+        }],
+        &ctx,
+        |res| {
+            delivered.push(res);
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(delivered.len(), 1);
+    assert_eq!(delivered[0].generated_pixels, 0);
+    assert!(delivered[0].png.starts_with(b"\x89PNG\r\n\x1a\n"));
+}

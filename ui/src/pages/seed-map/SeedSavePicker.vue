@@ -9,7 +9,9 @@ import type { InstanceSummary } from "../../bindings/InstanceSummary";
 import type { SeedSavedWorld } from "../../bindings/SeedSavedWorld";
 import { formatError } from "../../i18n";
 
-const emit = defineEmits<{ select: [save: SeedSavedWorld] }>();
+const emit = defineEmits<{
+  select: [save: SeedSavedWorld, instanceId: string, instanceName: string];
+}>();
 const { t } = useI18n();
 const panel = ref<HTMLDetailsElement | null>(null);
 const instances = ref<InstanceSummary[]>([]);
@@ -55,7 +57,8 @@ function toggle() {
 }
 function choose() {
   if (!selected.value || !panel.value) return;
-  emit("select", selected.value);
+  const instName = instances.value.find((item) => item.id === instance.value)?.name ?? "";
+  emit("select", selected.value, instance.value, instName);
   panel.value.open = false;
   panel.value.querySelector("summary")?.focus();
 }
