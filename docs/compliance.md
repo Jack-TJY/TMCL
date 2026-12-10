@@ -232,7 +232,7 @@ TMCL 仅在用户使用对应功能时向相关第三方服务发起直接请求
 | 5 | **第三方服务条款复核**：确认 Microsoft OAuth、Modrinth、CurseForge（API 零落盘、CDN 带 key、确认整合包受限文件回退策略及 MCIM UA 白名单事项）、BMCLAPI（界面署名）、SakuraFrp（官方服务条款人工复核完成）、EasyTier（LGPL-3.0 独立子进程）与 `authlib-injector` 均符合对应条款。 | 本文第 4 节、`docs/research/sakurafrp.md` §2 | [ ] 待维护者签核 |
 | 6 | **开源许可证与第三方声明完整**：确认 `cargo deny --locked check`、`gitleaks` 通过，且本次发布依赖锁定后已重新执行 `pnpm gen:licenses` 更新关于页 `third-party-licenses.json`。 | 本文第 5 节、`deny.toml` | [ ] 待维护者签核 |
 | 7 | **隐私说明与脱敏有效**：确认无任何遥测/自动上报代码，且运行日志、崩溃分析面板与 `.zip` 诊断包导出的脱敏测试全部通过。 | 本文第 6 节 | [ ] 待维护者签核 |
-| 8 | **签名与自动更新密钥检查（若启用）**：确认 Windows 代码签名（SignPath.io 配置与审批流程）状态符合发布说明；若 `v1.0.0` 包含 `M3-04` 自动更新，确认 `TAURI_SIGNING_PRIVATE_KEY` 仅存于 GitHub Secrets 且公钥与签名校验已在升级演练中验证通过。 | `docs/CODE_SIGNING.md`、`PLAN.md` M3-04 | [ ] 待维护者签核 |
+| 8 | **代码签名状态核查**：确认 Windows 代码签名（SignPath.io 配置与审批流程）状态符合发布说明（`M3-04` 自动更新已于 `2026-12-10` 排至 `v1.0.0` 之后实施，`v1.0.0` 无需配置 `TAURI_SIGNING_PRIVATE_KEY`）。 | `docs/CODE_SIGNING.md`、`PLAN.md` M3-04 | [ ] 待维护者签核 |
 | 9 | **公测门槛 G3 收敛与文档齐备**：确认连续两个 Beta 版本无新增 P0/P1 缺陷（所有 P1/P2 模块已完成或明确延期），中英双语用户手册、`README.md` 与版本号已同步至 `1.0.0`，准予推送 `v1.0.0` tag。 | `PLAN.md` G3 & M3-07 | [ ] 待维护者签核 |
 
 - **维护者签核人**：`JIANYU TANG`（[@Jack-TJY](https://github.com/Jack-TJY)）
