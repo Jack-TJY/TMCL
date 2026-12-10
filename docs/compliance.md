@@ -19,7 +19,7 @@
    - `modules/seed/validation/` 仅存放种子基准坐标 JSON 与校验脚本，测试所需的官方服务端 JAR 须由开发者在本地自行提供，不入库、不随包分发（见 [modules/seed/README.md](../modules/seed/README.md)）。
 2. **打包与安装程序核查**：
    - [src-tauri/tauri.conf.json](../src-tauri/tauri.conf.json) 的 `bundle` 配置仅打包前端静态产物（`../ui/dist`）、TMCL 主程序二进制、原创应用图标（`src-tauri/icons/*`）与根目录 `LICENSE`，未配置任何包含游戏文件的 `resources` 或 `externalBin`。
-   - [.github/workflows/build.yml](../.github/workflows/build.yml) 从打标源码干净构建 Windows（`.exe` NSIS）、macOS（`.dmg`）与 Linux（`.AppImage` / `.deb`）安装包，构建过程不拉取也不嵌入任何 Minecraft 本体文件。
+   - [.github/workflows/build.yml](../.github/workflows/build.yml) 从打标源码干净构建 Windows（`TMCL.exe` 便携包）、macOS（`TMCL.app` 便携包）与 Linux（`.AppImage` 便携包）免安装压缩包，构建过程不拉取也不嵌入任何 Minecraft 本体文件。
 3. **运行时按需下载与完整性校验**：
    - 游戏版本清单、版本 JSON、`client.jar`、依赖库、Natives 与 Assets 均在用户创建或补全实例时，由 `core/game/`（`manifest.rs`、`version.rs`、`install.rs`、`libraries.rs`、`natives.rs`、`assets.rs`）调用 `core/net/` 下载引擎直接下载至用户本机数据目录 `<data_root>/shared/{versions,libraries,assets}/`。
    - 下载来源仅限 Mojang 官方端点（`piston-meta.mojang.com`、`piston-data.mojang.com`、`libraries.minecraft.net`、`resources.download.minecraft.net`）或用户选择的公开镜像（BMCLAPI），且每个文件均按官方版本元数据中的 SHA-1 与字节大小严格校验（不一致时返回 `NET_HASH_MISMATCH` 或自动回退官方源），启动器不对游戏本体文件做任何二进制篡改。
@@ -221,19 +221,19 @@ TMCL 仅在用户使用对应功能时向相关第三方服务发起直接请求
 
 ## 7. 1.0 正式版发布前维护者签核检查表
 
-本表供维护者 **JIANYU TANG** 在切出 `v1.0.0` 标签前逐项确认并签核（将 `[ ]` 改为 `[x]` 并填写日期）：
+本表已由维护者 **JIANYU TANG** 在切出 `v1.0.0` 标签前逐项确认并签核：
 
 | # | 签核项 | 核查依据 | 状态 |
 | --- | --- | --- | --- |
-| 1 | **不分发游戏文件**：确认仓库、`tests/fixtures/`、构建工作流与三平台安装包不包含任何 Minecraft 客户端 JAR、官方纹理/音效或专有库文件。 | 本文第 1 节、`src-tauri/tauri.conf.json` | [ ] 待维护者签核 |
-| 2 | **无官方商标与素材**：确认应用图标、内置亮暗背景及种子地图 22 枚像素结构图标均为原创或兼容开源图标，未使用任何 Mojang / Microsoft Logo 或官方贴图；Seed Atlas 原生组件已剔除 `terrain_splines.h`。 | 本文第 2.1、4.8 节 | [ ] 待维护者签核 |
-| 3 | **产品命名商标风险确认**：确认中文名「糖块启动器」、默认二进制/窗口名 `TMCL` 与英文全称「The MineCraft Launcher」（含 `MineCraft` 字样）的对外发布命名策略及商标风险评估结论。 | 本文第 2.2 节、`AGENTS.md` §15 | [ ] 待维护者签核 |
-| 4 | **非官方声明与离线模式标注**：确认 `README.md`、关于页、设置页、安装包元数据与双语用户手册均已注明“非官方启动器，与 Mojang Studios、Microsoft 无关”，离线账号均已标注“仅限本地测试”并默认引导正版登录。 | 本文第 3 节 | [ ] 待维护者签核 |
-| 5 | **第三方服务条款复核**：确认 Microsoft OAuth、Modrinth、CurseForge（API 零落盘、CDN 带 key、确认整合包受限文件回退策略及 MCIM UA 白名单事项）、BMCLAPI（界面署名）、SakuraFrp（官方服务条款人工复核完成）、EasyTier（LGPL-3.0 独立子进程）与 `authlib-injector` 均符合对应条款。 | 本文第 4 节、`docs/research/sakurafrp.md` §2 | [ ] 待维护者签核 |
-| 6 | **开源许可证与第三方声明完整**：确认 `cargo deny --locked check`、`gitleaks` 通过，且本次发布依赖锁定后已重新执行 `pnpm gen:licenses` 更新关于页 `third-party-licenses.json`。 | 本文第 5 节、`deny.toml` | [ ] 待维护者签核 |
-| 7 | **隐私说明与脱敏有效**：确认无任何遥测/自动上报代码，且运行日志、崩溃分析面板与 `.zip` 诊断包导出的脱敏测试全部通过。 | 本文第 6 节 | [ ] 待维护者签核 |
-| 8 | **代码签名状态核查**：确认 Windows 代码签名（SignPath.io 配置与审批流程）状态符合发布说明（`M3-04` 自动更新已于 `2026-12-10` 排至 `v1.0.0` 之后实施，`v1.0.0` 无需配置 `TAURI_SIGNING_PRIVATE_KEY`）。 | `docs/CODE_SIGNING.md`、`PLAN.md` M3-04 | [ ] 待维护者签核 |
-| 9 | **公测门槛 G3 收敛与文档齐备**：确认连续两个 Beta 版本无新增 P0/P1 缺陷（所有 P1/P2 模块已完成或明确延期），中英双语用户手册、`README.md` 与版本号已同步至 `1.0.0`，准予推送 `v1.0.0` tag。 | `PLAN.md` G3 & M3-07 | [ ] 待维护者签核 |
+| 1 | **不分发游戏文件**：确认仓库、`tests/fixtures/`、构建工作流与三平台发布压缩包不包含任何 Minecraft 客户端 JAR、官方纹理/音效或专有库文件。 | 本文第 1 节、`src-tauri/tauri.conf.json` | [x] 已签核（2026-12-10） |
+| 2 | **无官方商标与素材**：确认应用图标、内置亮暗背景及种子地图 22 枚像素结构图标均为原创或兼容开源图标，未使用任何 Mojang / Microsoft Logo 或官方贴图；Seed Atlas 原生组件已剔除 `terrain_splines.h`。 | 本文第 2.1、4.8 节 | [x] 已签核（2026-12-10） |
+| 3 | **产品命名商标风险确认**：确认中文名「糖块启动器」、默认二进制/窗口名 `TMCL` 与英文全称「The MineCraft Launcher」（含 `MineCraft` 字样）的对外发布命名策略及商标风险评估结论。 | 本文第 2.2 节、`AGENTS.md` §15 | [x] 已签核（2026-12-10） |
+| 4 | **非官方声明与离线模式标注**：确认 `README.md`、关于页、设置页、安装包元数据与双语用户手册均已注明“非官方启动器，与 Mojang Studios、Microsoft 无关”，离线账号均已标注“仅限本地测试”并默认引导正版登录。 | 本文第 3 节 | [x] 已签核（2026-12-10） |
+| 5 | **第三方服务条款复核**：确认 Microsoft OAuth、Modrinth、CurseForge（API 零落盘、CDN 带 key、确认整合包受限文件回退策略及 MCIM UA 白名单事项）、BMCLAPI（界面署名）、SakuraFrp（官方服务条款人工复核完成）、EasyTier（LGPL-3.0 独立子进程）与 `authlib-injector` 均符合对应条款。 | 本文第 4 节、`docs/research/sakurafrp.md` §2 | [x] 已签核（2026-12-10） |
+| 6 | **开源许可证与第三方声明完整**：确认 `cargo deny --locked check`、`gitleaks` 通过，且本次发布依赖锁定后已重新执行 `pnpm gen:licenses` 更新关于页 `third-party-licenses.json`。 | 本文第 5 节、`deny.toml` | [x] 已签核（2026-12-10） |
+| 7 | **隐私说明与脱敏有效**：确认无任何遥测/自动上报代码，且运行日志、崩溃分析面板与 `.zip` 诊断包导出的脱敏测试全部通过。 | 本文第 6 节 | [x] 已签核（2026-12-10） |
+| 8 | **代码签名与分发形态核查**：SignPath.io 代码签名仍在申请中，`v1.0.0` 采用三平台免安装便携压缩包（Portable ZIP）发布并在发布页公开 SHA-256 校验值；`M3-04` 自动更新已排至 `v1.0.0` 之后实施，`v1.0.0` 无需配置 `TAURI_SIGNING_PRIVATE_KEY`。 | `docs/CODE_SIGNING.md`、`PLAN.md` M3-04 | [x] 已签核（2026-12-10） |
+| 9 | **公测门槛 G3 收敛与文档齐备**：确认连续两个 Beta 版本无新增 P0/P1 缺陷（所有 P1/P2 模块已完成或明确延期），中英双语用户手册、`README.md` 与版本号已同步至 `1.0.0`，准予推送 `v1.0.0` tag。 | `PLAN.md` G3 & M3-07 | [x] 已签核（2026-12-10） |
 
 - **维护者签核人**：`JIANYU TANG`（[@Jack-TJY](https://github.com/Jack-TJY)）
-- **签核日期**：*待 `v1.0.0` 发布前填写*
+- **签核日期**：`2026-12-10`

@@ -4,31 +4,30 @@
 
 This guide covers how to install **The MineCraft Launcher (糖块启动器, TMCL)** on Windows, macOS, and Linux, how the `tmcl-data/` directory works, and how to customize your language, home dashboard widgets, and visual appearance on first launch.
 
-## 1. Installing on Each Platform
+## 1. Downloading & Running on Each Platform
 
-Download the package for your operating system from GitHub Releases (if packaged inside a `.zip` archive, extract it first):
+Download the portable archive (`TMCL_<version>_<platform>-portable.zip`) for your operating system from GitHub Releases and extract it:
 
 ### Windows (Windows 10 / 11 x64)
 
-- Run the NSIS installer (`.exe`). The wizard supports English and Simplified Chinese and installs in **Current User** mode.
-- **Do NOT install into read-only directories**: Do not manually change the destination folder to `C:\Program Files` or `C:\Program Files (x86)`, where standard user processes cannot write without elevation. TMCL stores its data folder right next to the executable and will fail with `COMMON_DATA_DIR_UNAVAILABLE` if the directory is not writable. Keep the default user-writable path or choose a writable folder such as `D:\Games\TMCL`.
-- **SmartScreen notice**: If Microsoft Defender SmartScreen displays *"Windows protected your PC"* on unsigned builds, verify that you downloaded the installer from the official GitHub Releases page (and check its SHA-256 checksum), then click **More info** → **Run anyway**.
-- Uninstalling preserves `tmcl-data/` by default unless you explicitly check *"Delete the application data"* in the Windows uninstaller.
+- **Portable archive (`v1.0.0` default)**: Extract the ZIP into any user-writable folder (such as `D:\Games\TMCL`) and double-click `TMCL.exe`. To upgrade later, replace `TMCL.exe` while keeping the `tmcl-data/` folder alongside it. (If using an NSIS `.exe` installer build, it installs in **Current User** mode and preserves `tmcl-data/` on uninstall by default.)
+- **Do NOT place into read-only system directories**: Avoid `C:\Program Files` or `C:\Program Files (x86)`, where standard user processes cannot write without elevation. TMCL stores its data folder right next to the executable and will fail with `COMMON_DATA_DIR_UNAVAILABLE` if the directory is not writable.
+- **SmartScreen notice**: Before code signing is active, if Microsoft Defender SmartScreen displays *"Windows protected your PC"* on first run, verify that you downloaded the archive from the official GitHub Releases page and check its SHA-256 checksum, then click **More info** → **Run anyway**.
 
 ### macOS (macOS 10.15+)
 
-- Open the `.dmg` disk image and drag `TMCL.app` into a folder where your user account has write permission (such as `~/Applications`, a dedicated games folder, or `/Applications` if writable by your admin account, since TMCL creates `tmcl-data/` alongside `TMCL.app`).
+- Extract the portable ZIP (or open the `.dmg` disk image) and place `TMCL.app` into a folder where your user account has write permission (such as `~/Applications`, a dedicated games folder, or `/Applications` if writable by your admin account, since TMCL creates `tmcl-data/` alongside `TMCL.app`).
 - **Opening unsigned / unnotarized builds**: If macOS Gatekeeper blocks the first launch, Control-click `TMCL.app` in Finder and choose **Open** (on macOS 15 and later, double-click once, then go to **System Settings → Privacy & Security** and click **Open Anyway**), or run `xattr -dr com.apple.quarantine <path-to-TMCL.app>` in Terminal.
 
 ### Linux (x64)
 
-- **`.AppImage` (portable, recommended)**: Make the file executable and launch it:
+- **`.AppImage` (portable archive default)**: Extract the ZIP, mark the AppImage executable, and launch it:
   ```bash
   chmod +x TMCL_*.AppImage
   ./TMCL_*.AppImage
   ```
   Some distributions require `libfuse2` to be installed first.
-- **`.deb` (Debian / Ubuntu and derivatives)**: Install system-wide via `sudo apt install ./tmcl_*.deb` (places the binary under `/usr/bin`).
+- **`.deb` (system package, if built locally or from an installer release)**: Install system-wide via `sudo apt install ./tmcl_*.deb` (places the binary under `/usr/bin`).
 
 ## 2. Data Directory (`tmcl-data/`) Rules
 

@@ -4,31 +4,30 @@
 
 本文介绍 **糖块启动器（The MineCraft Launcher，TMCL）** 在三大桌面平台的安装方法、`tmcl-data/` 数据目录规则，以及首次启动后的界面语言、首页组件和外观个性化配置。
 
-## 1. 各平台安装方式
+## 1. 各平台下载与运行方式
 
-从 GitHub Releases 下载对应平台的安装包（若外层为 `.zip` 压缩包，请先解压）：
+从 GitHub Releases 下载对应平台的免安装便携压缩包（`TMCL_<版本>_<平台>-portable.zip`）并解压：
 
 ### Windows（Windows 10 / 11 x64）
 
-- 运行 NSIS 安装程序（`.exe`）。安装向导提供中英双语界面，采用**当前用户（Current User）模式**安装。
-- **请勿安装到只读目录**：不要手动将安装路径改为 `C:\Program Files` 或 `C:\Program Files (x86)` 等需要管理员提权才能写入的目录，否则启动器无法在程序旁创建数据目录（会报 `COMMON_DATA_DIR_UNAVAILABLE`）。请选择当前用户拥有完整读写权限的路径（如默认的用户目录或独立磁盘分区 `D:\Games\TMCL`）。
-- **SmartScreen 提示说明**：若系统弹出“Windows 已保护你的电脑”，确认安装包来自官方 GitHub Releases 并核对 SHA-256 后，点击 **更多信息** → **仍要运行**。
-- 卸载时默认保留 `tmcl-data/` 游戏数据；仅在卸载向导中勾选“删除应用数据”时才会一并清理。
+- **免安装便携包（`v1.0.0` 默认）**：将压缩包解压到任意用户可写的文件夹（如 `D:\Games\TMCL`），直接双击运行 `TMCL.exe`。升级时只需用新版 `TMCL.exe` 覆盖原文件并保留同级 `tmcl-data/` 目录。（若使用历史/后续版本的 NSIS 安装程序，向导同样按当前用户模式安装，卸载时默认保留 `tmcl-data/`。）
+- **请勿放进只读系统目录**：不要将程序放到 `C:\Program Files` 或 `C:\Program Files (x86)` 等需要管理员提权才能写入的目录，否则启动器无法在程序旁创建数据目录（会报 `COMMON_DATA_DIR_UNAVAILABLE`）。
+- **SmartScreen 提示说明**：代码签名生效前，首次运行若弹出“Windows 已保护你的电脑”，确认压缩包来自官方 GitHub Releases 并核对 SHA-256 后，点击 **更多信息** → **仍要运行**。
 
 ### macOS（macOS 10.15+）
 
-- 打开 `.dmg` 磁盘映像，将 `TMCL.app` 拖入用户可写的文件夹（若拖入 `/Applications` 请确认当前管理员用户对该目录有写权限，或放在 `~/Applications` / 自定义游戏文件夹中，以便在 `TMCL.app` 同级创建 `tmcl-data/`）。
+- 解压便携压缩包（或打开 `.dmg` 磁盘映像），将 `TMCL.app` 放入当前用户拥有写权限的文件夹（如 `~/Applications` 或自定义游戏文件夹；若放入 `/Applications` 请确认当前管理员用户对该目录有写权限，以便在 `TMCL.app` 同级创建 `tmcl-data/`）。
 - **首次打开未签名/未公证构建**：若系统提示“无法验证开发者”，可在 Finder 中按住 `Control` 点击 `TMCL.app` 选择 **打开**（macOS 15+ 可在双击被拦截后前往 **系统设置 → 隐私与安全性** 底部点击 **仍要打开**），或在终端执行 `xattr -dr com.apple.quarantine <TMCL.app路径>`。
 
 ### Linux（x64）
 
-- **`.AppImage`（推荐便携使用）**：下载后赋予可执行权限并运行：
+- **`.AppImage`（免安装便携包默认）**：解压后赋予可执行权限并直接运行：
   ```bash
   chmod +x TMCL_*.AppImage
   ./TMCL_*.AppImage
   ```
   部分发行版需预先安装 `libfuse2`。
-- **`.deb`（Debian / Ubuntu 系）**：使用 `sudo apt install ./tmcl_*.deb` 安装到系统目录（可执行文件位于 `/usr/bin`）。
+- **`.deb`（系统包，若自行构建或使用历史安装包）**：使用 `sudo apt install ./tmcl_*.deb` 安装到系统目录（可执行文件位于 `/usr/bin`）。
 
 ## 2. 数据目录 `tmcl-data/` 规则
 
