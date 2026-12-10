@@ -113,6 +113,8 @@ fn handlers<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static 
         // seed
         commands::seed::seed_list_saves,
         commands::seed::seed_map_query,
+        commands::seed::seed_saved_bounds,
+        commands::seed::seed_saved_map,
         commands::seed::seed_versions,
         // settings
         commands::settings::settings_get,
@@ -328,6 +330,135 @@ mod tests {
         let done = end_rx.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(started["task_id"], json!(done.task_id));
         assert_eq!(done.state, TaskState::Succeeded);
+    }
+
+    #[test]
+    fn seed_saved_bounds_and_map_over_ipc() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path());
+        let state = AppState::with_data(Ok(paths.clone()));
+        let (tx, rx) = mpsc::channel();
+        let app = setup(
+            mock_builder().channel_interceptor(move |_, cb, index, body| {
+                if let InvokeResponseBody::Json(json) = body {
+                    tx.send((cb.0, index, serde_json::from_str::<Value>(json).unwrap()))
+                        .unwrap();
+                }
+                true
+            }),
+            state,
+        )
+        .build(mock_context(noop_assets()))
+        .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let (end_tx, end_rx) = mpsc::channel();
+        app.listen(TASK_FINISHED, move |event| {
+            end_tx
+                .send(serde_json::from_str::<TaskFinished>(event.payload()).unwrap())
+                .unwrap();
+        });
+
+        let created = invoke(
+            &webview,
+            "instance_create",
+            json!({ "args": { "name": "SavedMapTest", "game_version": "26.3" } }),
+        )
+        .unwrap();
+        let id = created["id"].as_str().unwrap();
+        let region_dir = paths
+            .instance_game_dir(id)
+            .join("saves")
+            .join("WorldA")
+            .join("region");
+        std::fs::create_dir_all(&region_dir).unwrap();
+
+        // Build a minimal uncompressed (scheme=3) 26.3 chunk at (0, 0) with uniform grass_block.
+        let mut nbt = Vec::new();
+        let push_str = |out: &mut Vec<u8>, s: &str| {
+            out.extend_from_slice(&(s.len() as u16).to_be_bytes());
+            out.extend_from_slice(s.as_bytes());
+        };
+        nbt.push(10);
+        push_str(&mut nbt, "");
+        nbt.push(3);
+        push_str(&mut nbt, "DataVersion");
+        nbt.extend_from_slice(&4189i32.to_be_bytes());
+        nbt.push(8);
+        push_str(&mut nbt, "Status");
+        push_str(&mut nbt, "minecraft:full");
+        nbt.push(9);
+        push_str(&mut nbt, "sections");
+        nbt.push(10);
+        nbt.extend_from_slice(&1i32.to_be_bytes());
+        nbt.push(1);
+        push_str(&mut nbt, "Y");
+        nbt.push(4);
+        nbt.push(10);
+        push_str(&mut nbt, "block_states");
+        nbt.push(9);
+        push_str(&mut nbt, "palette");
+        nbt.push(10);
+        nbt.extend_from_slice(&1i32.to_be_bytes());
+        nbt.push(8);
+        push_str(&mut nbt, "Name");
+        push_str(&mut nbt, "minecraft:grass_block");
+        nbt.push(0); // end palette item
+        nbt.push(0); // end block_states
+        nbt.push(0); // end section
+        nbt.push(0); // end root
+
+        let mut mca = vec![0u8; 12288];
+        mca[0..4].copy_from_slice(&((2u32 << 8) | 1).to_be_bytes());
+        let exact_len = (nbt.len() + 1) as u32;
+        mca[8192..8196].copy_from_slice(&exact_len.to_be_bytes());
+        mca[8196] = 3;
+        mca[8197..8197 + nbt.len()].copy_from_slice(&nbt);
+        let mca_path = region_dir.join("r.0.0.mca");
+        std::fs::write(&mca_path, &mca).unwrap();
+
+        let bounds = invoke(
+            &webview,
+            "seed_saved_bounds",
+            json!({ "args": { "instance": id, "world": "WorldA", "dimension": "overworld" } }),
+        )
+        .unwrap();
+        assert_eq!(bounds["allocated_chunks"], 1);
+        assert_eq!(bounds["region_files"], 1);
+        assert_eq!(
+            bounds["chunk_bounds"],
+            json!({ "min_x": 0, "min_z": 0, "max_x": 0, "max_z": 0 })
+        );
+
+        let err = invoke(
+            &webview,
+            "seed_saved_bounds",
+            json!({ "args": { "instance": id, "world": "../WorldA" } }),
+        )
+        .unwrap_err();
+        assert_eq!(err["code"], ErrorCode::SeedInvalidInput.as_str());
+
+        let tile = json!({ "x": 0, "z": 0, "zoom": 0 });
+        let started = invoke(
+            &webview,
+            "seed_saved_map",
+            json!({
+                "results": "__CHANNEL__:44",
+                "args": { "instance": id, "world": "WorldA", "tiles": [tile] }
+            }),
+        )
+        .unwrap();
+        let (cb, index, msg) = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!((cb, index), (44, 0));
+        assert_eq!(msg["tile"], tile);
+        assert_eq!(msg["generated_pixels"], 256);
+        let png: Vec<u8> = serde_json::from_value(msg["png"].clone()).unwrap();
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let done = end_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(started["task_id"], json!(done.task_id));
+        assert_eq!(done.state, TaskState::Succeeded);
+        assert_eq!(std::fs::read(&mca_path).unwrap(), mca);
     }
 
     #[test]

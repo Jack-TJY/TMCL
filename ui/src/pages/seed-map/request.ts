@@ -1,13 +1,26 @@
 import { onTaskFinished } from "../../api/events";
-import { querySeedMap, type SeedMapQueryArgs } from "../../api/seed";
+import {
+  querySavedSeedMap,
+  querySeedMap,
+  type SeedMapQueryArgs,
+  type SeedSavedMapQueryArgs,
+} from "../../api/seed";
 import { taskCancel } from "../../api/task";
 import type { SeedMapResult } from "../../bindings/SeedMapResult";
+import type { SeedSavedTileResult } from "../../bindings/SeedSavedTileResult";
 import type { TaskFinished } from "../../bindings/TaskFinished";
 import { useTasksStore } from "../../stores/tasks";
-const backend = {
+
+export interface StreamBackend<TArgs, TMsg> {
+  listen: typeof onTaskFinished;
+  cancel: typeof taskCancel;
+  start: (args: TArgs, apply: (m: TMsg) => void) => Promise<{ task_id: string }>;
+}
+
+const backend: StreamBackend<SeedMapQueryArgs, SeedMapResult> = {
   listen: onTaskFinished,
   cancel: taskCancel,
-  start: async (args: SeedMapQueryArgs, apply: (m: SeedMapResult) => void) => ({
+  start: async (args, apply) => ({
     task_id: await useTasksStore().start({
       kind: "seed_map",
       label: null,
@@ -16,20 +29,33 @@ const backend = {
     }),
   }),
 };
-/** A query completes only after both the requested messages and its success event.
- * The invoke reply, channel and task events are independent transports. */
-export function runQuery(
-  args: SeedMapQueryArgs,
+
+const savedBackend: StreamBackend<SeedSavedMapQueryArgs, SeedSavedTileResult> = {
+  listen: onTaskFinished,
+  cancel: taskCancel,
+  start: async (args, apply) => ({
+    task_id: await useTasksStore().start({
+      kind: "seed_saved_map",
+      label: null,
+      transient: true,
+      start: () => querySavedSeedMap(args, apply),
+    }),
+  }),
+};
+
+function runStream<TArgs, TMsg>(
+  args: TArgs,
+  expectedCount: number,
   signal: AbortSignal,
-  apply: (m: SeedMapResult) => void,
-  api = backend,
+  apply: (m: TMsg) => void,
+  api: StreamBackend<TArgs, TMsg>,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     let id: string | undefined,
       off: (() => void) | undefined,
       done = false,
       success = false;
-    let remaining = args.query.type === "tiles" ? args.query.tiles.length : 1;
+    let remaining = expectedCount;
     const early = new Map<string, TaskFinished>();
     const cancel = (task_id: string) => void api.cancel({ task_id }).catch(() => {});
     const settle = (err?: unknown) => {
@@ -95,4 +121,31 @@ export function runQuery(
       if (m) finished(m);
     })().catch(settle);
   });
+}
+
+/** A query completes only after both the requested messages and its success event.
+ * The invoke reply, channel and task events are independent transports. */
+export function runQuery(
+  args: SeedMapQueryArgs,
+  signal: AbortSignal,
+  apply: (m: SeedMapResult) => void,
+  api = backend,
+): Promise<void> {
+  return runStream(
+    args,
+    args.query.type === "tiles" ? args.query.tiles.length : 1,
+    signal,
+    apply,
+    api,
+  );
+}
+
+/** Stream 2D saved-world surface tiles with the same task/channel lifecycle. */
+export function runSavedQuery(
+  args: SeedSavedMapQueryArgs,
+  signal: AbortSignal,
+  apply: (m: SeedSavedTileResult) => void,
+  api = savedBackend,
+): Promise<void> {
+  return runStream(args, args.tiles.length, signal, apply, api);
 }
