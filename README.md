@@ -4,7 +4,7 @@
 
 糖块启动器（The MineCraft Launcher，缩写 TMCL）是一个开源、跨平台的我的世界（Java 版）启动器。下载游戏、安装模组和整合包、换皮肤、管理多版本、和朋友联机，都在一个客户端里完成。
 
-当前公开下载版本为 **v0.2.0-beta.3（公测版）**。发布页提供三个平台的安装包、SHA-256 校验值和已知问题。[下载 Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [公测记录](docs/testing/beta-matrix.md)
+当前公开下载版本为 **v0.2.0-beta.3（公测版）**。发布页提供三个平台的安装包、SHA-256 校验值和已知问题。[下载 Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [用户使用手册](docs/user/zh-CN/README.md) · [合规与隐私说明](docs/compliance.md) · [公测记录](docs/testing/beta-matrix.md)
 
 > 糖块启动器（TMCL）是非官方启动器，与 Mojang Studios 和 Microsoft 无关。
 
@@ -21,7 +21,14 @@
 
 ## 主分支开发进展
 
-1.0 开发阶段的种子预测地图已合入 `main`：可以从实例存档读取种子，按游戏版本和维度查看群系与可用的结构图层。这项功能将在后续版本提供；Beta.3 的功能以发布说明为准。[种子地图进展](modules/seed/README.md) · [开发计划](docs/PLAN.md)
+以下面向 1.0 的能力已合入 `main`，将在后续版本提供（Beta.3 的功能以发布说明为准）：
+
+- **独立整合包浏览页**：支持按 Modrinth 与 CurseForge（已配置构建密钥时）原生排序与多维筛选（游戏版本、加载器、分类及平台专属条件），也可从本地选择或拖入 `.mrpack` / CurseForge `.zip` 安装为新实例。
+- **离线种子与存档地图**：支持主世界、下界与末地的离线生物群系与结构预测，可从实例本地存档直接读取种子，并支持只读浏览已保存 Anvil 区块的二维地表俯视图。
+- **崩溃日志诊断**：在独立游戏日志窗口内置离线崩溃诊断面板，自动匹配 Java 版本不符、内存溢出、缺少前置、模组冲突与显卡/OpenGL 错误并给出排查建议。
+- **外观方案与多语言扩展**：支持将主题、强调色、背景、毛玻璃透明度与首页栅格组件布局打包为 `.tmcltheme` 文件导入导出，并提供完整的社区多语言与组件扩展指南。
+
+详见 [用户使用手册](docs/user/zh-CN/README.md) · [种子地图进展](modules/seed/README.md) · [开发计划](docs/PLAN.md)
 
 ## 技术栈
 
@@ -75,7 +82,11 @@
 
 ## 参与贡献
 
-欢迎通过 Issue 提交功能建议和 Bug，或 Fork 后提交 Pull Request。
+欢迎通过 Issue 提交功能建议和 Bug，或 Fork 后提交 Pull Request：
+
+- 贡献界面新语言或维护翻译：[贡献界面翻译指南](docs/contributing-translations.md)
+- 开发新的首页栅格组件：[贡献主页组件指南](docs/contributing-widgets.md)
+- 合规复核与用户隐私政策：[合规复核与隐私说明](docs/compliance.md) · [代码签名政策](docs/CODE_SIGNING.md)
 
 ## 许可证
 
@@ -87,7 +98,7 @@
 
 The MineCraft Launcher (TMCL) is an open-source, cross-platform launcher for Minecraft: Java Edition. This project is also known in Chinese as 糖块启动器. Downloading the game, installing mods and modpacks, changing skins, managing multiple instances and playing with friends all happen in one client.
 
-The current public release is **v0.2.0-beta.3**. The release page lists the platform downloads, SHA-256 checksums and known issues. [Download Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [Beta test results (Chinese)](docs/testing/beta-matrix.md)
+The current public release is **v0.2.0-beta.3**. The release page lists the platform downloads, SHA-256 checksums and known issues. [Download Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [User Guide](docs/user/en-US/README.md) · [Compliance & privacy (Chinese)](docs/compliance.md) · [Beta test results (Chinese)](docs/testing/beta-matrix.md)
 
 > The MineCraft Launcher (TMCL) is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.
 
@@ -102,7 +113,14 @@ The interface supports Simplified Chinese and English.
 
 ### Development on main
 
-The seed map under development for 1.0 can read a seed from an instance save and show predicted biomes and available structure layers by game version and dimension. It is on `main` for a future release. [Seed map progress](modules/seed/README.md) · [Development plan (Chinese)](docs/PLAN.md)
+The following capabilities under development for 1.0 have landed on `main` for a future release (for Beta.3, refer to its release notes):
+
+- **Standalone Modpacks page**: browse Modrinth and CurseForge (when built with an API key) with native sorting and platform filters, or select/drop a local `.mrpack` or CurseForge `.zip` to install as a new instance.
+- **Offline Seed & Saved-World Map**: predict biomes and structures across the Overworld, Nether and The End, read seeds directly from local instance saves, and inspect saved Anvil chunks in a read-only 2D surface view.
+- **Crash Diagnosis panel**: analyze `crash-reports/` and `latest.log` offline inside the Game log window to pinpoint Java version mismatches, out-of-memory errors, missing dependencies, mod conflicts and GPU/OpenGL issues.
+- **Appearance presets & extensibility**: import and export `.tmcltheme` presets bundling theme, accent color, background, transparency and home grid layout.
+
+See the [User Guide](docs/user/en-US/README.md) · [Seed map progress (Chinese)](modules/seed/README.md) · [Development plan (Chinese)](docs/PLAN.md)
 
 ### Tech stack
 
@@ -137,6 +155,14 @@ TMCL_MS_CLIENT_ID=your-client-id
 The `TMCL_MS_CLIENT_ID` environment variable takes precedence over `.env.local`. After creating `.env.local` for the first time, run `cargo clean -p tmcl-auth` once; later edits are picked up automatically.
 
 Anyone building and distributing TMCL should register and use their own Client ID. Without it, Microsoft login is disabled and everything else still works.
+
+### Contributing & Documentation
+
+Issues and pull requests are welcome:
+
+- [User Guide (English)](docs/user/en-US/README.md) · [用户使用手册（简体中文）](docs/user/zh-CN/README.md)
+- [Contributing translations (Chinese)](docs/contributing-translations.md) · [Contributing home widgets (Chinese)](docs/contributing-widgets.md)
+- [Compliance & privacy review (Chinese)](docs/compliance.md) · [Code signing policy](docs/CODE_SIGNING.md)
 
 ### License
 
