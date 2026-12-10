@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { seedVersions } from "../../api/seed";
 import type { SeedDimension } from "../../bindings/SeedDimension";
 import type { SeedSavedWorld } from "../../bindings/SeedSavedWorld";
-import type { SeedStructureKind } from "../../bindings/SeedStructureKind";
 import type { SeedTile } from "../../bindings/SeedTile";
-import type { SeedVersionInfo } from "../../bindings/SeedVersionInfo";
 import { formatError } from "../../i18n";
 import SeedSavePicker from "./SeedSavePicker.vue";
+import { useSeedMapState } from "./seedMapState";
 import StructureIcon from "./StructureIcon.vue";
-import { availableLayers, layerKinds, useMapData, type World } from "./useMapData";
+import { availableLayers, layerKinds, useMapData } from "./useMapData";
 import { useSavedMapData, type SavedWorldTarget } from "./useSavedMapData";
 import type { Pin } from "./useStructures";
 import {
@@ -26,28 +25,28 @@ import {
   zoomAt,
 } from "./viewport";
 
+defineOptions({ name: "SeedMapPage" });
+
 const ALL_DIMENSIONS: SeedDimension[] = ["overworld", "the_nether", "the_end"];
 
 const { t } = useI18n();
-const capabilities = ref<SeedVersionInfo[]>([]);
-const mode = ref<"predicted" | "saved">("predicted");
-const activeSave = ref<{
-  instance: string;
-  instanceName: string;
-  world: SeedSavedWorld;
-} | null>(null);
-
-const seed = ref("0"),
-  version = ref("26.3"),
-  dimension = ref<SeedDimension>("overworld"),
-  world = shallowRef<World>({
-    version: version.value,
-    seed: seed.value,
-    dimension: dimension.value,
-  });
-const v = ref({ x: 0, z: 0, zoom: 1, w: 0, h: 0 });
+const {
+  capabilities,
+  capabilitiesLoaded,
+  mode,
+  activeSave,
+  seed,
+  version,
+  dimension,
+  world,
+  v,
+  layers,
+  needsVersion,
+  pendingAutoCenter,
+  jumpX,
+  jumpZ,
+} = useSeedMapState();
 const map = ref<HTMLElement | null>(null);
-const layers = ref<SeedStructureKind[]>(["village"]);
 
 const minZoom = computed(() => (mode.value === "saved" ? SAVED_MIN_ZOOM : 0));
 const maxZoom = computed(() => (mode.value === "saved" ? SAVED_MAX_ZOOM : 12));
@@ -84,9 +83,6 @@ function switchDimension(next: SeedDimension) {
   cursor.value = null;
   if (mode.value === "saved") pendingAutoCenter.value = true;
 }
-
-const needsVersion = ref(false);
-const pendingAutoCenter = ref(false);
 
 function onVersionChange(event: Event) {
   applyVersion((event.target as HTMLSelectElement).value);
@@ -137,8 +133,19 @@ function applyVersion(next: string) {
 }
 
 async function loadCapabilities() {
+  if (capabilitiesLoaded.value) return;
   try {
     capabilities.value = await seedVersions();
+    capabilitiesLoaded.value = true;
+    if (activeSave.value) {
+      const saveVer = activeSave.value.world.version;
+      const match = capabilities.value.find(
+        (entry) => entry.version === saveVer || entry.label === saveVer,
+      );
+      needsVersion.value = !match;
+      if (match) applyVersion(match.version);
+      return;
+    }
     const preferred =
       capabilities.value.find((candidate) => candidate.version === version.value) ??
       capabilities.value.at(-1);
@@ -250,8 +257,6 @@ const pos = (x: number, z: number) => ({
 });
 
 const cursor = ref<{ x: number; z: number } | null>(null),
-  jumpX = ref("0"),
-  jumpZ = ref("0"),
   invalid = ref("");
 const selectedPinKey = ref(""),
   inspectingPin = ref(false);
@@ -379,15 +384,21 @@ function key(e: KeyboardEvent) {
   e.preventDefault();
 }
 let observer: ResizeObserver | undefined;
+let measureMap: (() => void) | undefined;
 onMounted(() => {
   void loadCapabilities();
   const el = map.value!;
-  const measure = () => {
+  measureMap = () => {
+    if (!el.clientWidth || !el.clientHeight) return;
+    if (v.value.w === el.clientWidth && v.value.h === el.clientHeight) return;
     v.value = { ...v.value, w: el.clientWidth, h: el.clientHeight };
   };
-  observer = new ResizeObserver(measure);
+  observer = new ResizeObserver(measureMap);
   observer.observe(el);
-  measure();
+  measureMap();
+});
+onActivated(() => {
+  measureMap?.();
 });
 onBeforeUnmount(() => observer?.disconnect());
 </script>
@@ -400,7 +411,7 @@ onBeforeUnmount(() => observer?.disconnect());
         {{ mode === "saved" ? t("seedMap.savedSubtitle") : t("seedMap.predicted") }}
       </p>
     </header>
-    <SeedSavePicker v-if="capabilities.length" @select="selectSave" />
+    <SeedSavePicker @select="selectSave" />
     <div v-if="activeSave" class="mode-bar" role="group" :aria-label="t('seedMap.modeLabel')">
       <div class="mode-switch">
         <button

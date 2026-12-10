@@ -72,7 +72,11 @@ function isActive(item: NavItem): boolean {
         </template>
       </nav>
       <main class="content-layer">
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <KeepAlive include="SeedMapPage">
+            <component :is="Component" />
+          </KeepAlive>
+        </RouterView>
       </main>
     </div>
   </div>
