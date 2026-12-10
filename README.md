@@ -4,31 +4,21 @@
 
 糖块启动器（The MineCraft Launcher，缩写 TMCL）是一个开源、跨平台的我的世界（Java 版）启动器。下载游戏、安装模组和整合包、换皮肤、管理多版本、和朋友联机，都在一个客户端里完成。
 
-当前公开下载版本为 **v0.2.0-beta.3（公测版）**。发布页提供三个平台的安装包、SHA-256 校验值和已知问题。[下载 Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [用户使用手册](docs/user/zh-CN/README.md) · [合规与隐私说明](docs/compliance.md) · [公测记录](docs/testing/beta-matrix.md)
+当前公开正式版本为 **v1.0.0（免安装便携版）**。发布页提供三个平台的免安装便携压缩包、SHA-256 校验值和已知问题。[下载 v1.0.0](https://github.com/Jack-TJY/TMCL/releases/tag/v1.0.0) · [用户使用手册](docs/user/zh-CN/README.md) · [合规与隐私说明](docs/compliance.md) · [公测记录](docs/testing/beta-matrix.md)
 
 > 糖块启动器（TMCL）是非官方启动器，与 Mojang Studios 和 Microsoft 无关。
 
-## Beta.3 可以做什么
+## 核心功能
 
 | 使用场景 | 功能 |
 | --- | --- |
 | 开始游戏 | 下载游戏、自动管理 Java、安装 Forge、NeoForge、Fabric 或 Quilt。支持微软正版账号、外置登录和仅限本地测试的离线账号。 |
-| 管理实例 | 为不同版本分别保存模组、配置和存档；通过 Modrinth 或 CurseForge 查找资源，安装和导出整合包。 |
-| 个性化设置 | 管理皮肤并预览效果，在实例间同步按键、视频或音频设置。 |
-| 多人联机 | 通过房间码直连，或使用樱花穿透（SakuraFrp）邀请朋友加入。 |
+| 实例与整合包 | 为不同版本分别保存模组、配置和存档；通过 Modrinth 与 CurseForge 查找资源和整合包（支持原生排序与多维筛选），导入/导出 `.mrpack`、CurseForge `.zip` 与 `.tmclpack`。 |
+| 离线地图与诊断 | 离线预测主世界、下界与末地的生物群系与 22 类结构位置，从存档直接读取种子并只读浏览二维已保存存档地图；游戏崩溃后在日志窗口离线诊断原因。 |
+| 个性化与同步 | 3D 预览与管理皮肤，跨实例同步按键、视频或音频设置，将主题、背景、毛玻璃透明度与首页栅格组件打包为 `.tmcltheme` 导入导出。 |
+| 多人联机 | 通过房间码 P2P 直连（与 HMCL、PCL CE、陶瓦互通），或使用樱花穿透（SakuraFrp）邀请朋友加入。 |
 
-界面支持简体中文和英文。
-
-## 主分支开发进展
-
-以下面向 1.0 的能力已合入 `main`，将在后续版本提供（Beta.3 的功能以发布说明为准）：
-
-- **独立整合包浏览页**：支持按 Modrinth 与 CurseForge（已配置构建密钥时）原生排序与多维筛选（游戏版本、加载器、分类及平台专属条件），也可从本地选择或拖入 `.mrpack` / CurseForge `.zip` 安装为新实例。
-- **离线种子与存档地图**：支持主世界、下界与末地的离线生物群系与结构预测，可从实例本地存档直接读取种子，并支持只读浏览已保存 Anvil 区块的二维地表俯视图。
-- **崩溃日志诊断**：在独立游戏日志窗口内置离线崩溃诊断面板，自动匹配 Java 版本不符、内存溢出、缺少前置、模组冲突与显卡/OpenGL 错误并给出排查建议。
-- **外观方案与多语言扩展**：支持将主题、强调色、背景、毛玻璃透明度与首页栅格组件布局打包为 `.tmcltheme` 文件导入导出，并提供完整的社区多语言与组件扩展指南。
-
-详见 [用户使用手册](docs/user/zh-CN/README.md) · [种子地图进展](modules/seed/README.md) · [开发计划](docs/PLAN.md)
+界面支持简体中文和英文。详见 [用户使用手册](docs/user/zh-CN/README.md) · [种子地图说明](modules/seed/README.md) · [开发计划](docs/PLAN.md)
 
 ## 技术栈
 
@@ -37,19 +27,19 @@
 - 前端：Vue 3 + TypeScript
 - 存储：实例 JSON 配置 + SQLite
 
-## 安装
+## 下载与运行（免安装便携包）
 
-从 [Beta.3 发布页](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) 下载对应平台的 ZIP，解压后再运行其中的安装文件。请选择有写入权限的位置存放游戏数据。
+从 [v1.0.0 发布页](https://github.com/Jack-TJY/TMCL/releases/tag/v1.0.0) 下载对应平台的便携版 ZIP，**解压到任意有读写权限的文件夹**即可直接运行（请勿解压到 `C:\Program Files` 等只读系统目录）。
 
 | 平台 | ZIP 内的文件 | 数据位置 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | EXE 安装程序，按当前用户安装 | 安装目录下的 `tmcl-data/` |
-| macOS Apple Silicon | 打开 DMG，将 `TMCL.app` 拖到目标文件夹；本版尚待 Mac 实机验证 | `TMCL.app` 旁的 `tmcl-data/` |
-| Linux x64 | AppImage 或 deb，任选一种 | AppImage 旁的 `tmcl-data/`；deb 默认使用 `~/.local/share/tmcl-data/` |
+| Windows 10 / 11 x64 | `TMCL.exe` 免安装主程序 | `TMCL.exe` 同级的 `tmcl-data/` |
+| macOS Apple Silicon | `TMCL.app` 应用包（本版尚待 Mac 实机验证） | `TMCL.app` 旁的 `tmcl-data/` |
+| Linux x64 | `TMCL_1.0.0_amd64.AppImage` 单文件可执行程序 | AppImage 旁的 `tmcl-data/` |
 
-卸载时默认保留 `tmcl-data`；Windows 卸载界面勾选“删除应用数据”才会一并删除。
+升级时只需用新版本的程序文件覆盖原文件，保留同级的 `tmcl-data/` 目录即可保留全部设置、实例与游戏存档；不再使用时直接删除整个文件夹即可，系统目录零残留。
 
-**Windows 提示“已保护你的电脑”**：签名生效前的安装包没有代码签名，Microsoft Defender SmartScreen 会拦截。确认文件是从本仓库的 GitHub Releases 下载的之后，点“更多信息”，再点“仍要运行”即可。如果浏览器提示“不常下载”，在下载列表里选“保留”。
+**Windows 提示“已保护你的电脑”**：签名生效前的可执行文件没有代码签名，Microsoft Defender SmartScreen 首次运行可能拦截。确认压缩包是从本仓库的 GitHub Releases 下载并核对 SHA-256 之后，点“更多信息”，再点“仍要运行”即可。如果浏览器提示“不常下载”，在下载列表里选“保留”。
 
 **代码签名**：Windows 版的免费代码签名由 [SignPath.io](https://signpath.io) 提供，证书由 [SignPath Foundation](https://signpath.org) 颁发（申请中，尚未生效）。签名范围、团队角色和隐私政策见 [代码签名政策](docs/CODE_SIGNING.md)。
 
@@ -98,47 +88,38 @@
 
 The MineCraft Launcher (TMCL) is an open-source, cross-platform launcher for Minecraft: Java Edition. This project is also known in Chinese as 糖块启动器. Downloading the game, installing mods and modpacks, changing skins, managing multiple instances and playing with friends all happen in one client.
 
-The current public release is **v0.2.0-beta.3**. The release page lists the platform downloads, SHA-256 checksums and known issues. [Download Beta.3](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3) · [User Guide](docs/user/en-US/README.md) · [Compliance & privacy (Chinese)](docs/compliance.md) · [Beta test results (Chinese)](docs/testing/beta-matrix.md)
+The current stable release is **v1.0.0 (portable archives)**. The release page lists the three platform ZIP downloads, SHA-256 checksums and known issues. [Download v1.0.0](https://github.com/Jack-TJY/TMCL/releases/tag/v1.0.0) · [User Guide](docs/user/en-US/README.md) · [Compliance & privacy (Chinese)](docs/compliance.md) · [Beta test results (Chinese)](docs/testing/beta-matrix.md)
 
 > The MineCraft Launcher (TMCL) is an unofficial launcher and is not affiliated with Mojang Studios or Microsoft.
 
-### What you can do in Beta.3
+### Features
 
-- Download the game, manage Java automatically and install Forge, NeoForge, Fabric or Quilt. Sign in with Microsoft or an external authentication provider, or use an offline account for local testing.
-- Keep mods, settings and saves separate for each instance. Browse resources on Modrinth or CurseForge and install or export modpacks.
-- Manage and preview skins, and sync keybindings, video settings or audio settings across instances.
-- Play with friends using a direct connection with a room code or a SakuraFrp tunnel.
+- **Launch & accounts**: download the game, manage Java automatically, and install Forge, NeoForge, Fabric or Quilt. Sign in with Microsoft or an external authentication provider, or use an offline account for local testing.
+- **Instances, resources & modpacks**: keep mods, settings and saves separate per instance; browse Modrinth and CurseForge (when built with an API key) with native sorting and filters, or install/export `.mrpack`, CurseForge `.zip` and `.tmclpack` archives.
+- **Offline Seed & Saved-World Map**: predict biomes and 22 structure types across the Overworld, Nether and The End, read seeds directly from local saves, and inspect saved Anvil chunks in a read-only 2D surface view.
+- **Offline Crash Diagnosis**: analyze `crash-reports/` and `latest.log` inside the Game log window to pinpoint Java mismatches, out-of-memory errors, missing dependencies, mod conflicts and GPU/OpenGL issues.
+- **Skins, settings sync & `.tmcltheme` presets**: preview skins in 3D, sync keybindings/video/audio settings across instances, and import/export `.tmcltheme` appearance bundles.
+- **Multiplayer**: play with friends using a direct P2P room code (interoperable with HMCL, PCL CE and Terracotta) or a SakuraFrp tunnel.
 
-The interface supports Simplified Chinese and English.
-
-### Development on main
-
-The following capabilities under development for 1.0 have landed on `main` for a future release (for Beta.3, refer to its release notes):
-
-- **Standalone Modpacks page**: browse Modrinth and CurseForge (when built with an API key) with native sorting and platform filters, or select/drop a local `.mrpack` or CurseForge `.zip` to install as a new instance.
-- **Offline Seed & Saved-World Map**: predict biomes and structures across the Overworld, Nether and The End, read seeds directly from local instance saves, and inspect saved Anvil chunks in a read-only 2D surface view.
-- **Crash Diagnosis panel**: analyze `crash-reports/` and `latest.log` offline inside the Game log window to pinpoint Java version mismatches, out-of-memory errors, missing dependencies, mod conflicts and GPU/OpenGL issues.
-- **Appearance presets & extensibility**: import and export `.tmcltheme` presets bundling theme, accent color, background, transparency and home grid layout.
-
-See the [User Guide](docs/user/en-US/README.md) · [Seed map progress (Chinese)](modules/seed/README.md) · [Development plan (Chinese)](docs/PLAN.md)
+The interface supports Simplified Chinese and English. See the [User Guide](docs/user/en-US/README.md) · [Seed map overview (Chinese)](modules/seed/README.md) · [Development plan (Chinese)](docs/PLAN.md)
 
 ### Tech stack
 
 Tauri 2, a Rust core, and a Vue 3 + TypeScript frontend.
 
-### Install
+### Download & Run (Portable Archives)
 
-Download and extract the ZIP for your platform from the [Beta.3 release page](https://github.com/Jack-TJY/TMCL/releases/tag/v0.2.0-beta.3). Choose a writable location for game data.
+Download and extract the portable ZIP for your platform from the [v1.0.0 release page](https://github.com/Jack-TJY/TMCL/releases/tag/v1.0.0) into any writable folder (avoid read-only system directories such as `C:\Program Files`).
 
 | Platform | Inside the ZIP | Game data |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | EXE installer for the current user | `tmcl-data/` in the installation folder |
-| macOS on Apple Silicon | Open the DMG and drag `TMCL.app` to the desired folder. Testing on Mac hardware is pending. | `tmcl-data/` alongside the app |
-| Linux x64 | Choose the AppImage or deb. Run `chmod +x TMCL_*.AppImage` before using the AppImage. Some distributions require `libfuse2`. | Alongside the AppImage in `tmcl-data/`, or by default in `~/.local/share/tmcl-data/` for deb |
+| Windows 10 / 11 x64 | Standalone `TMCL.exe` executable | `tmcl-data/` alongside `TMCL.exe` |
+| macOS on Apple Silicon | `TMCL.app` bundle (testing on Mac hardware is pending) | `tmcl-data/` alongside `TMCL.app` |
+| Linux x64 | `TMCL_1.0.0_amd64.AppImage` (`chmod +x TMCL_*.AppImage` before first run; some distros require `libfuse2`) | `tmcl-data/` alongside the AppImage |
 
-Uninstalling keeps `tmcl-data` unless you tick "Delete the application data" in the Windows uninstaller.
+To upgrade to a newer portable release, simply replace the executable while keeping your `tmcl-data/` folder.
 
-**Windows says "Windows protected your PC":** installers released before code signing is active are unsigned, so Microsoft Defender SmartScreen blocks them. After checking that the file came from this repository's GitHub Releases, click "More info", then "Run anyway". If the browser says the file is not commonly downloaded, choose "Keep" in the download list.
+**Windows says "Windows protected your PC":** binaries released before code signing is active are unsigned, so Microsoft Defender SmartScreen may prompt on first run. After checking that the ZIP came from this repository's GitHub Releases and verifying its SHA-256 checksum, click "More info", then "Run anyway". If the browser says the file is not commonly downloaded, choose "Keep" in the download list.
 
 **Code signing:** free code signing for the Windows build is provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) (application pending, not active yet). See the [code signing policy](docs/CODE_SIGNING.md) for what is signed, team roles and the privacy policy.
 

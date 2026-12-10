@@ -4495,7 +4495,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tmcl-app"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "embed-resource",
  "flate2",
@@ -4531,7 +4531,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-auth"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "dotenvy",
  "form_urlencoded",
@@ -4553,7 +4553,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-common"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "regex",
  "rusqlite",
@@ -4572,7 +4572,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-crash"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "regex",
  "serde",
@@ -4584,7 +4584,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-game"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "regex",
  "rusqlite",
@@ -4602,7 +4602,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-instance"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -4618,7 +4618,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-java"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "serde",
@@ -4638,7 +4638,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-launch"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "tempfile",
  "time",
@@ -4655,7 +4655,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-loader"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "regex",
  "serde",
@@ -4675,7 +4675,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-net"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "reqwest",
  "serde",
@@ -4690,7 +4690,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-p2p"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "getrandom 0.3.4",
  "reqwest",
@@ -4708,7 +4708,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-resources"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "reqwest",
@@ -4729,7 +4729,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-sakura"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "md-5",
  "reqwest",
@@ -4746,7 +4746,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-seed"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "cc",
  "flate2",
@@ -4758,7 +4758,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-skin"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "reqwest",
  "serde",
@@ -4775,7 +4775,7 @@ dependencies = [
 
 [[package]]
 name = "tmcl-sync"
-version = "0.2.0-beta.3"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
