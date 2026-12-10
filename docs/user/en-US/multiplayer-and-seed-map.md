@@ -70,7 +70,7 @@ Open **Seed map** in the left sidebar to predict and browse **Minecraft: Java Ed
 ### Entering a Seed or Reading from a Local Save
 
 - **Manual seed input**: Pick a **Game version** and **Dimension** (**Overworld**, **Nether**, or **The End**), enter a numeric **World seed** (e.g. `-123456789`) or any text string (hashed identically to Java's `String.hashCode()`), and click **View map**.
-- **Read seed from a save**: Click **Read seed from a save**, choose an **Instance** and **World save**, and click **Use this save**. TMCL reads the world seed and version from `level.dat` in **strictly read-only mode**, never altering your save files.
+- **Load from an instance save**: In the always-expanded **Load seed or terrain from a save** bar at the top of the page, choose an **Instance** and **World save**, and click **Load this save**. TMCL reads the world seed, version, and saved chunk surface in **strictly read-only mode**, never altering your save files.
 
 > **Prediction Scope**: The Seed map predicts natural world generation (biome slices sampled at `Y = 64` and natural structure start chunks) from the seed alone. Player builds, excavations, and modded terrain changes are not shown.
 
